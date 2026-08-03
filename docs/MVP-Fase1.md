@@ -1,64 +1,117 @@
 # OpiCar — Fase 1: MVP de lanzamiento
 
-**Objetivo de esta fase:** lanzar la versión más pequeña de OpiCar que ya entregue valor por sí sola — el catálogo de vehículos con reseñas de la comunidad y resúmenes generados por IA — para empezar a recibir usuarios reales, feedback y datos de uso mientras el directorio geolocalizado (Fase 2) y los convoys/gamificación (Fase 3) siguen en desarrollo.
+> **Nota para cualquier agente de código que lea este documento:** las tareas están etiquetadas para saber quién las ejecuta.
+> - `[AGENTE]` → puedes ejecutarla de forma autónoma, sin pedirle nada al usuario.
+> - `[BLOQUEADO: requiere X]` → es tuya, pero no puedes avanzar hasta que exista la variable de entorno o credencial `X`. Si no existe, detente ahí y avísale al usuario exactamente qué falta — no la simules ni la omitas en silencio.
+> - `[HUMANO]` → no es una tarea de código. No intentes resolverla; es del usuario (cuentas, pagos, decisiones de negocio, redacción legal).
+> - `[x]` → ya está hecho. No lo repitas.
+>
+> Antes de tocar código, revisa la sección "Variables de entorno esperadas" y confirma cuáles ya existen en `.env`. Trabaja en el orden del Plan de trabajo (sección 5); cada bloque numerado depende del anterior. Esta fase no tiene plazo fijo — prioriza que cada paso quede bien hecho antes de avanzar al siguiente.
 
-Esta fase no depende de que existan otros usuarios para ser útil: alguien puede abrir la app, buscar un auto, leer el resumen de pros/contras y dejar su propia reseña sin necesitar una comunidad previa. Eso es justo lo que la hace viable como primer lanzamiento.
+**Objetivo de esta fase:** lanzar la versión más pequeña de OpiCar que ya entregue valor por sí sola — el catálogo de vehículos con reseñas de la comunidad y resúmenes generados por IA — para empezar a recibir usuarios reales y feedback mientras el resto del roadmap sigue en desarrollo.
+
+**Plataforma inicial: Android / Google Play únicamente.** Apple Developer Program queda pausado por costo; la arquitectura (React Native + Expo) no cambia en nada cuando se retome iOS más adelante.
+
+---
+
+## Estado actual
+
+**Hecho:**
+- [x] Mercado inicial confirmado: Chile.
+- [x] Proyecto Supabase creado (`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` obtenidos, con las nuevas keys `sb_publishable_...` / `sb_secret_...`).
+- [x] Tabla `vehicles` creada en Supabase — ver `supabase/schema.sql`.
+- [x] Catálogo completo importado: **81.623 vehículos** cargados desde la nómina oficial de Tasación Fiscal del SII, vía `scripts/import_sii_vehicles.py`.
+
+**Cambio de plan respecto a la versión anterior de este documento:** finalmente NO se usó apigateway.cl para poblar el catálogo. Esa conexión requería levantar un proxy propio (Squid en un servidor) por nuevas restricciones del SII, así que se optó por el camino más simple: descargar directo la nómina oficial desde el sitio del SII (`Servicios online → Tasación fiscal de vehículos → Tasación de vehículos (bajada de datos)`) y procesarla con un script en Python. La cuenta de apigateway.cl queda creada pero sin usar por ahora — no bloquea nada.
+
+**Siguiente paso recomendado:** el punto 1 del plan de trabajo (sección 5) — el setup del proyecto de la app en sí (monorepo + Expo). Es lo único de la secuencia que todavía no se ha tocado.
+
+---
+
+## 0. Prerrequisitos humanos — qué te queda por hacer a ti
+
+- [x] Cuenta en apigateway.cl creada *(no se usó finalmente para el catálogo; se puede dejar inactiva o reutilizar más adelante si se necesita otro dato del SII)*.
+- [x] Proyecto en Supabase creado.
+- [x] Mercado inicial del catálogo confirmado: Chile.
+- [ ] **Crear cuenta en PowerSync** (powersync.com) — sigue sin ser necesario todavía; recién cuando el catálogo/reseñas ya funcionen online (ver plan de trabajo, punto 6).
+- [ ] **Decidir Gemini u OpenAI** para los resúmenes con IA, y crear la cuenta correspondiente → `GEMINI_API_KEY` u `OPENAI_API_KEY`.
+- [ ] **Proyecto en Google Cloud Console** con la pantalla de consentimiento OAuth ("Google Auth Platform") configurada, para el login con Google → `GOOGLE_OAUTH_CLIENT_ID` y `GOOGLE_OAUTH_CLIENT_SECRET`.
+- [ ] **Google Play Console** ($25 USD pago único, cuenta Personal, identidad verificada) — no urgente, resuélvelo cuando tengas un build medianamente estable, recordando las 2 semanas de prueba cerrada obligatoria antes de producción.
+- [ ] **Cuenta de GitHub** y repositorio creado.
+- [ ] **Cuenta de Expo/EAS** para los builds.
+- [ ] **Comprar un dominio** para alojar la política de privacidad.
+- [ ] **Redactar o aprobar el texto de la política de privacidad.**
+- [ ] *(Opcional)* Cuenta en Sentry para monitoreo de errores.
+
+### Variables de entorno esperadas
+
+```env
+# Supabase — YA OBTENIDAS
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=       # la nueva "Secret key" (sb_secret_...), reemplaza al viejo service_role
+
+# IA (define cuál de las dos vas a usar)
+GEMINI_API_KEY=
+OPENAI_API_KEY=
+
+# Local-first (todavía no se necesita, ver sección 5 punto 6)
+POWERSYNC_URL=
+POWERSYNC_TOKEN=
+
+# Login social
+GOOGLE_OAUTH_CLIENT_ID=
+GOOGLE_OAUTH_CLIENT_SECRET=
+
+# Monitoreo (opcional)
+SENTRY_DSN=
+```
 
 ---
 
 ## 1. Alcance funcional — qué SÍ entra
 
-- **Catálogo de vehículos**: listado y búsqueda por marca/modelo/año, ficha de detalle con specs básicas (motor, tracción, transmisión, consumo, segmento).
-- **Reseñas de usuarios**: calificación de 1 a 5 estrellas + texto. Sin fotos en esta fase (se agregan en una iteración posterior si el tiempo lo permite).
-- **Resumen automático con IA**: pros y contras generados a partir de las reseñas acumuladas de cada vehículo, regenerado periódicamente (no en tiempo real por request).
-- **Cuentas de usuario**: registro/login (email + Google/Apple), perfil básico (nombre, foto, autos que posee o ha manejado).
-- **Identidad visual completa**: dark mode, tipografía monospace para datos técnicos, acentos eléctricos, animaciones (Reanimated) y al menos un componente destacado con Skia (por ejemplo, un velocímetro o gráfico de calificación en la ficha del vehículo). Es barato incluirla desde ya porque es transversal a toda la app, no específica de una fase futura.
-- **Modo offline básico**: catálogo y reseñas ya cargadas se pueden ver sin conexión (PowerSync); una reseña escrita sin señal se sincroniza al recuperar conexión.
+- **Catálogo de vehículos**: listado y búsqueda por marca/modelo/año, ficha de detalle con specs (motor, tracción, transmisión, equipamiento). *(Datos ya cargados en Supabase.)*
+- **Reseñas de usuarios**: calificación de 1 a 5 estrellas + texto. Sin fotos en esta fase.
+- **Resumen automático con IA**: pros y contras generados a partir de las reseñas acumuladas de cada vehículo, regenerado periódicamente.
+- **Cuentas de usuario**: registro/login (email + Google), perfil básico.
+- **Identidad visual completa**: dark mode, tipografía monospace, acentos eléctricos, Reanimated, y al menos un componente destacado con Skia.
+- **Modo offline básico**: catálogo y reseñas disponibles sin conexión (PowerSync, más adelante en la secuencia).
 
-## 2. Qué queda explícitamente fuera (para evitar scope creep)
+## 2. Qué queda explícitamente fuera
 
-- PostGIS / geolocalización — no se necesita hasta el directorio de talleres (Fase 2).
-- Supabase Realtime / WebSockets — no se necesita hasta los convoys (Fase 3).
-- Gamificación, kilometraje, leaderboards — Fase 3.
-- Fotos en reseñas — evaluar como v1.1 post-lanzamiento, no bloquea el lanzamiento inicial.
-- Moderación avanzada de contenido (solo lo mínimo: reporte de reseña + borrado manual desde el panel de Supabase).
-
-Si durante el desarrollo aparece la tentación de adelantar algo de Fase 2 o 3 "porque ya que estamos", ese es exactamente el momento de volver a esta lista.
+- PostGIS / geolocalización — Fase 2.
+- Supabase Realtime / WebSockets — Fase 3.
+- Gamificación, kilometraje, leaderboards — muy a futuro, sin planificar en detalle todavía.
+- iOS / Apple Developer Program — pausado por costo.
+- Fotos en reseñas — evaluar como v1.1.
+- Moderación avanzada (solo reporte de reseña + borrado manual desde Supabase).
 
 ## 3. Stack técnico de esta fase
 
-Del stack general, esto es lo que realmente se activa en Fase 1:
-
 | Capa | Herramienta | Uso en esta fase |
 |---|---|---|
-| App | React Native + Expo | Toda la UI, target iOS/Android/Web |
+| App | React Native + Expo | Toda la UI, target Android (Play Store) primero |
 | Estilos | NativeWind | Sistema de diseño (dark mode, tema) |
-| Animación | Reanimated | Transiciones de navegación, micro-interacciones |
-| Gráficos | React Native Skia | 1-2 componentes visuales destacados (no sobre-invertir aún) |
-| Offline | PowerSync + SQLite | Catálogo y reseñas disponibles sin conexión |
-| Backend | Supabase | Postgres, Auth (GoTrue), Storage (para futuras fotos) |
-| IA | Edge Function + Gemini/GPT-4o | Job periódico que genera el resumen pros/contras |
+| Animación | Reanimated | Transiciones, micro-interacciones |
+| Gráficos | React Native Skia | 1-2 componentes visuales destacados |
+| Offline | PowerSync + SQLite | Catálogo y reseñas sin conexión *(pendiente)* |
+| Backend | Supabase | Postgres, Auth (GoTrue), Storage *(proyecto creado)* |
+| Catálogo | Nómina oficial del SII (descarga directa) + script Python | **Ya importado — 81.623 vehículos** |
+| IA | Edge Function + Gemini/GPT-4o | Resumen pros/contras *(pendiente)* |
 
-No se toca PostGIS, Redis/Upstash ni Supabase Realtime todavía — eso reduce superficie de cosas que pueden fallar en el primer lanzamiento.
+## 4. Modelo de datos
 
-## 4. Modelo de datos inicial
+La tabla `vehicles` ya está creada y poblada según `supabase/schema.sql` (fuente de verdad del esquema). Campos principales: `sii_code` + `year` (llave única — un mismo `sii_code` se repite por cada año-modelo), `brand`, `model`, `version`, `vehicle_type`, `doors`, `engine_cc`, `horsepower`, `fuel_type`, `transmission`, `gears`, `drivetrain`, `equipment` (jsonb, ya decodificado desde las siglas), `fiscal_valuation`, `circulation_permit`, `ev_benefit_law_21505`, `valuation_year`.
 
-Lo mínimo para que Fase 1 funcione (se amplía en fases posteriores, no hace falta diseñarlo todo hoy):
+Reimportar cada año cuando salga la nómina nueva del SII: cambiar `VALUATION_YEAR` en `scripts/import_sii_vehicles.py` y volver a correrlo — el `upsert` sobre `(sii_code, year)` actualiza las tasaciones existentes y agrega los modelos-año nuevos, sin duplicar filas.
+
+Tablas que todavía faltan (definir cuando se llegue a esa parte del plan de trabajo):
 
 ```
 profiles
   id (uuid, FK a auth.users)
   display_name
   avatar_url
-  created_at
-
-vehicles
-  id (uuid)
-  brand
-  model
-  year
-  segment
-  specs (jsonb: motor, transmisión, tracción, consumo, etc.)
   created_at
 
 reviews
@@ -78,74 +131,71 @@ ai_summaries
   generated_at
 ```
 
-`ai_summaries` se regenera cuando `based_on_review_count` queda muy por debajo del conteo real de reseñas (por ejemplo, cada 10 reseñas nuevas o una vez al día, lo que ocurra primero).
+**Importante:** `fiscal_valuation` y `circulation_permit` no representan el precio de mercado del vehículo — son para el permiso de circulación. No mostrarlos en la app como si fueran el precio del auto.
 
-## 5. Plan de trabajo — por dónde empezar
+## 5. Plan de trabajo
 
-Pensado como una secuencia, no como sprints con fecha fija — cada punto depende del anterior:
+1. **Setup del proyecto** — ✅ **completo**
+   - [x] Monorepo (Turborepo) con `apps/mobile`.
+   - [x] Conectar el proyecto Expo a Supabase.
+   - [x] Expo inicializado con NativeWind + Reanimated (verificado).
 
-1. **Setup del proyecto**
-   - [ ] Monorepo (Turborepo o Nx) con `apps/mobile`.
-   - [ ] Proyecto Supabase creado, variables de entorno configuradas.
-   - [ ] Expo inicializado con NativeWind + Reanimated instalados y funcionando (una pantalla de prueba con animación básica es suficiente para validar el setup).
+2. **Base de datos y catálogo** — ✅ **completo**
+   - [x] Tablas creadas en Supabase (`supabase/schema.sql`).
+   - [x] Mercado confirmado: Chile.
+   - [x] Catálogo importado: 81.611 filas desde la nómina del SII.
 
-2. **Base de datos y catálogo**
-   - [ ] Crear las tablas del punto 4 en Supabase (SQL o dashboard).
-   - [ ] Definir el mercado/alcance inicial del catálogo (ej. los modelos más comunes en tu país o región) para no intentar cargar todo el mercado automotriz mundial de entrada.
-   - [ ] Poblar una primera tanda de vehículos (curada manualmente o asistida por IA para estructurar specs, revisando que la información sea correcta).
-
-3. **Autenticación**
-   - [ ] Supabase Auth con email y al menos un login social (Google; Apple es obligatorio si publicas en iOS).
-   - [ ] Pantalla de perfil básica.
+3. **Autenticación** ← *siguiente paso*
+   - [ ] `[AGENTE]` Tabla `profiles` en Supabase conectada a `auth.users` via trigger.
+   - [ ] `[AGENTE]` Supabase Auth (Registro e Inicio de sesión con Email/Contraseña).
+   - [ ] `[BLOQUEADO: requiere GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET]` Login con Google (UI lista, se activa cuando se pasen las credenciales).
+   - [ ] `[AGENTE]` Pantalla de Perfil de usuario básica (editar nombre, foto de perfil, cerrar sesión).
 
 4. **UI del catálogo**
-   - [ ] Pantalla de listado con búsqueda/filtro simple.
-   - [ ] Ficha de detalle del vehículo (specs + reseñas + resumen IA).
-   - [ ] Aplicar el sistema de diseño (dark mode, tipografía, acentos) desde esta pantalla en adelante, no como paso final.
+   - [ ] `[AGENTE]` Pantalla de listado con búsqueda/filtro (ya hay datos reales para probar contra los 81.623 registros).
+   - [ ] `[AGENTE]` Ficha de detalle del vehículo (specs + equipamiento + reseñas + resumen IA).
+   - [ ] `[AGENTE]` Aplicar el sistema de diseño desde esta pantalla en adelante.
 
 5. **Reseñas**
-   - [ ] Formulario de reseña (estrellas + texto).
-   - [ ] Listado de reseñas en la ficha del vehículo.
-   - [ ] Reporte básico de reseña (para moderación mínima).
+   - [ ] `[AGENTE]` Formulario de reseña (estrellas + texto).
+   - [ ] `[AGENTE]` Listado de reseñas en la ficha del vehículo.
+   - [ ] `[AGENTE]` Reporte básico de reseña.
 
 6. **Offline (PowerSync)**
-   - [ ] Integrar PowerSync para que catálogo y reseñas queden disponibles sin conexión.
-   - [ ] Probar explícitamente el flujo "escribir reseña sin señal → recuperar conexión → se sincroniza".
+   - [ ] `[BLOQUEADO: requiere POWERSYNC_URL, POWERSYNC_TOKEN]` Integrar PowerSync — recién cuando los pasos 1-5 ya funcionen online.
+   - [ ] `[AGENTE]` Probar el flujo "escribir reseña sin señal → recuperar conexión → se sincroniza".
 
 7. **Resumen con IA**
-   - [ ] Edge Function que toma las reseñas de un vehículo y devuelve pros/contras en un JSON estructurado.
-   - [ ] Job periódico (cron de Supabase o llamada manual por ahora) que recorre vehículos con reseñas nuevas y regenera su resumen.
-   - [ ] Mostrar el resumen en la ficha del vehículo, con un texto claro de que es generado por IA.
+   - [ ] `[BLOQUEADO: requiere GEMINI_API_KEY o OPENAI_API_KEY]` Edge Function que genera pros/contras en JSON estructurado.
+   - [ ] `[AGENTE]` Job periódico que regenera resúmenes de vehículos con reseñas nuevas.
+   - [ ] `[AGENTE]` Mostrar el resumen en la ficha del vehículo, indicando que es generado por IA.
 
 8. **Pulido y estados vacíos**
-   - [ ] Onboarding corto (2-3 pantallas máximo).
-   - [ ] Estados vacíos (vehículo sin reseñas todavía, catálogo sin resultados de búsqueda).
-   - [ ] Manejo de errores de red visible para el usuario (no solo consola).
+   - [ ] `[AGENTE]` Onboarding corto.
+   - [ ] `[AGENTE]` Estados vacíos.
+   - [ ] `[AGENTE]` Manejo de errores de red visible.
 
-9. **Preparación para tiendas**
-   - [ ] Ícono, splash screen, screenshots.
-   - [ ] Política de privacidad (obligatoria para ambas tiendas, y ya estás manejando datos de usuario).
-   - [ ] Build de prueba interna (TestFlight / Internal testing de Play Store) con un grupo pequeño antes del lanzamiento público.
+9. **Preparación para Play Store**
+   - [ ] `[AGENTE]` Ícono y splash screen base.
+   - [ ] `[HUMANO]` Redactar y aprobar la política de privacidad; `[AGENTE]` la maqueta.
+   - [ ] `[HUMANO]` Prueba cerrada en Play Console (12 testers, 14 días).
 
 ## 6. Checklist de "listo para lanzar"
 
-- [ ] Un usuario nuevo puede registrarse, buscar un auto, leer su resumen IA y dejar una reseña sin fricción ni errores.
-- [ ] El catálogo tiene una cantidad mínima de vehículos y reseñas semilla para que la app no se sienta vacía el día 1 (define tu propio número mínimo, pero que no sea cero).
-- [ ] El modo offline fue probado en un dispositivo real, no solo en el emulador.
-- [ ] Hay al menos un canal para recibir feedback de los primeros usuarios (puede ser tan simple como un botón "enviar feedback" que mande un email o un formulario).
-- [ ] Política de privacidad publicada y enlazada desde la app.
-- [ ] Build de prueba interna validada por al menos unas pocas personas fuera del equipo de desarrollo.
+- [ ] Un usuario nuevo puede registrarse, buscar un auto, leer su resumen IA y dejar una reseña sin fricción.
+- [x] El catálogo tiene una cantidad más que suficiente de vehículos para que la app no se sienta vacía (81.623).
+- [ ] El modo offline probado en un dispositivo real.
+- [ ] Canal para recibir feedback de los primeros usuarios.
+- [ ] Política de privacidad publicada. `[HUMANO]`
+- [ ] Prueba cerrada en Play Console completada. `[HUMANO]`
 
 ## 7. Métricas a observar después del lanzamiento
 
-No hace falta un dashboard sofisticado desde el día 1, pero sí trackear:
 - Retención (¿vuelve la gente al día siguiente / a la semana?).
-- Tasa de conversión de "vio un vehículo" a "dejó una reseña".
-- Vehículos más buscados sin resultados (te dice qué falta en el catálogo).
-- Errores/crashes (Sentry u otra herramienta de monitoreo, aunque sea básica).
+- Conversión de "vio un vehículo" a "dejó una reseña".
+- Vehículos más buscados sin resultados.
+- Errores/crashes (Sentry u otra herramienta).
 
-Estas métricas son las que van a justificar (o replantear) las prioridades de la Fase 2.
+## 8. Más adelante (sin planificar en detalle todavía)
 
-## 8. Hacia la Fase 2
-
-Cuando Fase 1 esté estable y con usuarios reales, el salto natural es el directorio de talleres/concesionarias: ahí sí se activan PostGIS y la integración con Google Places/Maps. La base de usuarios y el catálogo de vehículos que ya existen en Fase 1 se reutilizan directamente (por ejemplo, vinculando "qué auto tienes" con "qué taller te recomendamos").
+Directorio de talleres/concesionarias (geolocalización) y, mucho más adelante, la parte social/gamificación. El catálogo y la base de usuarios de Fase 1 se reutilizan directamente cuando llegue el momento.
