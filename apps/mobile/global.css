@@ -1,0 +1,16 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* OpiCar Official Branding Gradients */
+.bg-gradient-filo {
+  background: linear-gradient(115deg, #000000 0%, #333333 35%, #C1121F 70%, #E85002 100%);
+}
+
+.bg-gradient-brasas {
+  background: radial-gradient(circle at 30% 50%, #E85002 0%, #C1121F 45%, #000000 85%);
+}
+
+.bg-gradient-acero {
+  background: linear-gradient(90deg, #A7A7A7 0%, #F9F9F9 18%, #333333 42%, #C1121F 72%, #E85002 100%);
+}
