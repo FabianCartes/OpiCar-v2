@@ -70,10 +70,10 @@ Opiniones de conductores:
 ${reviewTexts}
 
 REGLA DE RESPUESTA:
-Debes responder ÚNICAMENTE con un objeto JSON válido (sin código markdown ni explicaciones externas) usando el siguiente formato exacto:
+Debes responder ÚNICAMENTE con un objeto JSON válido (sin código markdown ni explicaciones externas) usando el siguiente formato exacto con EXACTAMENTE 3 PROS Y 3 CONTRAS:
 {
   "pros": ["Ventaja 1", "Ventaja 2", "Ventaja 3"],
-  "cons": ["Desventaja o cuidado 1", "Desventaja o cuidado 2"],
+  "cons": ["Desventaja o cuidado 1", "Desventaja o cuidado 2", "Desventaja o cuidado 3"],
   "verdict": "Resumen conciso y veredicto de 2-3 oraciones sobre el desempeño, confiabilidad y conveniencia de este vehículo."
 }
 `;
@@ -121,10 +121,13 @@ Debes responder ÚNICAMENTE con un objeto JSON válido (sin código markdown ni 
 
       const parsedData = JSON.parse(cleanedJson);
 
+      const rawPros = Array.isArray(parsedData.pros) ? parsedData.pros : ['Buen rendimiento general'];
+      const rawCons = Array.isArray(parsedData.cons) ? parsedData.cons : ['Mantenimiento regular requerido'];
+
       const newAISummary: AISummary = {
         vehicle_id: vehicle.id,
-        pros: Array.isArray(parsedData.pros) ? parsedData.pros : ['Buen rendimiento general'],
-        cons: Array.isArray(parsedData.cons) ? parsedData.cons : ['Mantenimiento regular requerido'],
+        pros: rawPros.slice(0, 3),
+        cons: rawCons.slice(0, 3),
         verdict: parsedData.verdict || 'Modelo balanceado dentro de su categoría.',
         based_on_review_count: reviews.length,
         updated_at: new Date().toISOString(),

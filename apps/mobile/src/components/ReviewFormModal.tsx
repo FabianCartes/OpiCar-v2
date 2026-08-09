@@ -9,6 +9,7 @@ import {
   Alert,
   ScrollView,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 interface ReviewFormModalProps {
   visible: boolean;
@@ -59,11 +60,15 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
     }
 
     setLoading(true);
-    const success = await onSubmit(rating, comment.trim(), chosenYear);
-    setLoading(false);
-
-    if (success) {
-      onClose();
+    try {
+      const success = await onSubmit(rating, comment.trim(), chosenYear);
+      if (success) {
+        onClose();
+      }
+    } catch (e) {
+      console.warn('Error publicando reseña:', e);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -99,14 +104,17 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
         <View className="bg-[#1A1A1A] border-t border-[#333333] p-6 rounded-t-3xl shadow-2xl max-h-[90%]">
           {/* Header */}
           <View className="flex-row justify-between items-center mb-4">
-            <Text className="text-base font-bold font-mono text-[#F9F9F9] uppercase">
-              {isEditing ? '✏️ EDITAR TU RESEÑA' : '✍️ ESCRIBIR RESEÑA'}
-            </Text>
+            <View className="flex-row items-center space-x-1.5">
+              <Ionicons name={isEditing ? 'pencil-outline' : 'create-outline'} size={16} color="#C1121F" />
+              <Text className="text-base font-bold font-mono text-[#F9F9F9] uppercase">
+                {isEditing ? 'EDITAR TU RESEÑA' : 'ESCRIBIR RESEÑA'}
+              </Text>
+            </View>
             <TouchableOpacity
               onPress={onClose}
               className="w-8 h-8 rounded-full bg-[#333333] items-center justify-center"
             >
-              <Text className="text-[#A7A7A7] font-bold">✕</Text>
+              <Ionicons name="close" size={16} color="#A7A7A7" />
             </TouchableOpacity>
           </View>
 
@@ -122,9 +130,11 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                   onPress={() => setRating(star)}
                   className="p-2"
                 >
-                  <Text className={`text-2xl ${star <= rating ? 'opacity-100' : 'opacity-30'}`}>
-                    ⭐
-                  </Text>
+                  <Ionicons
+                    name={star <= rating ? 'star' : 'star-outline'}
+                    size={24}
+                    color="#FFB703"
+                  />
                 </TouchableOpacity>
               ))}
             </View>
@@ -138,14 +148,15 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
               {/* Opción General */}
               <TouchableOpacity
                 onPress={() => setChosenYear(null)}
-                className={`px-3 py-2 rounded-xl border mr-2 ${
+                className={`px-3 py-2 rounded-xl border mr-2 flex-row items-center space-x-1.5 ${
                   chosenYear === null
-                    ? 'bg-[#E85002] border-[#E85002]'
+                    ? 'bg-[#C1121F] border-[#C1121F]'
                     : 'bg-[#333333]/60 border-[#333333]'
                 }`}
               >
+                <Ionicons name="sparkles-outline" size={12} color={chosenYear === null ? '#FFFFFF' : '#A7A7A7'} />
                 <Text className={`text-xs font-mono font-bold ${chosenYear === null ? 'text-white' : 'text-[#A7A7A7]'}`}>
-                  🌟 Opinión General del Modelo
+                  Opinión General del Modelo
                 </Text>
               </TouchableOpacity>
 
@@ -156,14 +167,15 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                   <TouchableOpacity
                     key={yr}
                     onPress={() => setChosenYear(yr)}
-                    className={`px-3 py-2 rounded-xl border mr-2 ${
+                    className={`px-3 py-2 rounded-xl border mr-2 flex-row items-center space-x-1.5 ${
                       isSelected
-                        ? 'bg-[#E85002] border-[#E85002]'
+                        ? 'bg-[#C1121F] border-[#C1121F]'
                         : 'bg-[#333333]/60 border-[#333333]'
                     }`}
                   >
+                    <Ionicons name="calendar-outline" size={12} color={isSelected ? '#FFFFFF' : '#A7A7A7'} />
                     <Text className={`text-xs font-mono font-bold ${isSelected ? 'text-white' : 'text-[#A7A7A7]'}`}>
-                      📅 {yr} {yr === currentActiveYear ? '(Actual)' : ''}
+                      {yr} {yr === currentActiveYear ? '(Actual)' : ''}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -181,7 +193,7 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
               onChangeText={setComment}
               placeholder="¿Qué tal funciona el motor? ¿Consumo de combustible? ¿Pros y contras?"
               placeholderTextColor="#646464"
-              className="bg-[#000000] border border-[#333333] focus:border-[#E85002] rounded-xl p-3 text-[#F9F9F9] font-sans text-sm mb-5 text-start h-28"
+              className="bg-[#000000] border border-[#333333] focus:border-[#C1121F] rounded-xl p-3 text-[#F9F9F9] font-sans text-sm mb-5 text-start h-28"
             />
 
             {/* Botones de Acción */}
@@ -190,14 +202,12 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                 <TouchableOpacity
                   disabled={deleting || loading}
                   onPress={handleDelete}
-                  className="bg-[#C1121F]/20 border border-[#C1121F] px-4 py-3 rounded-xl items-center justify-center mr-2"
+                  className="bg-[#C1121F]/20 border border-[#C1121F] px-4 py-3 rounded-xl items-center justify-center mr-2 flex-row items-center space-x-1"
                 >
                   {deleting ? (
                     <ActivityIndicator size="small" color="#C1121F" />
                   ) : (
-                    <Text className="text-xs font-mono text-[#C1121F] font-bold">
-                      🗑️
-                    </Text>
+                    <Ionicons name="trash-outline" size={16} color="#C1121F" />
                   )}
                 </TouchableOpacity>
               ) : null}
@@ -214,7 +224,7 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
               <TouchableOpacity
                 disabled={loading || deleting}
                 onPress={handleSubmit}
-                className="flex-1 bg-[#E85002] active:bg-[#C1121F] py-3 rounded-xl items-center flex-row justify-center space-x-2"
+                className="flex-1 bg-[#C1121F] active:bg-[#C1121F] py-3 rounded-xl items-center flex-row justify-center space-x-2"
               >
                 {loading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -231,3 +241,4 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
     </Modal>
   );
 };
+

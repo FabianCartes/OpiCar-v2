@@ -13,6 +13,14 @@ function MainApp() {
   const { user, profile, loading: authLoading } = useAuth();
   const [currentView, setCurrentView] = useState<'catalog' | 'detail' | 'profile' | 'auth'>('catalog');
   const [selectedModel, setSelectedModel] = useState<GroupedVehicleModel | null>(null);
+  const [autoScrollToReview, setAutoScrollToReview] = useState<boolean>(false);
+
+  // Escuchar cuando el usuario se autentica para llevarlo automáticamente al catálogo
+  useEffect(() => {
+    if (user && currentView === 'auth') {
+      setCurrentView('catalog');
+    }
+  }, [user, currentView]);
 
   // Escuchar el botón nativo de atrás de Android (gestos y hardware back button)
   useEffect(() => {
@@ -31,7 +39,7 @@ function MainApp() {
   if (authLoading) {
     return (
       <View className="flex-1 bg-[#000000] items-center justify-center">
-        <ActivityIndicator size="large" color="#E85002" />
+        <ActivityIndicator size="large" color="#C1121F" />
       </View>
     );
   }
@@ -58,8 +66,10 @@ function MainApp() {
           }}
           onSelectModel={(model) => {
             setSelectedModel(model);
+            setAutoScrollToReview(false);
             setCurrentView('detail');
           }}
+          onRequestLogin={() => setCurrentView('auth')}
         />
       </View>
 
@@ -69,12 +79,21 @@ function MainApp() {
           groupedModel={selectedModel}
           onBack={() => setCurrentView('catalog')}
           onRequestLogin={() => setCurrentView('auth')}
+          autoScrollToUserReview={autoScrollToReview}
         />
       ) : null}
 
       {/* Vista de Perfil de Usuario */}
       {currentView === 'profile' && user ? (
-        <ProfileScreen onBackToTelemetry={() => setCurrentView('catalog')} />
+        <ProfileScreen
+          onBackToTelemetry={() => setCurrentView('catalog')}
+          onSelectModel={(model) => {
+            setSelectedModel(model);
+            setAutoScrollToReview(true);
+            setCurrentView('detail');
+          }}
+          onRequestLogin={() => setCurrentView('auth')}
+        />
       ) : null}
     </View>
   );

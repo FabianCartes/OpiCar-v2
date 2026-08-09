@@ -59,6 +59,7 @@ create table if not exists public.profiles (
   display_name text,
   avatar_url text,
   bio text,
+  is_admin boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -105,12 +106,14 @@ create table if not exists public.reviews (
   user_id uuid not null references public.profiles(id) on delete cascade,
   rating int not null check (rating >= 1 and rating <= 5),
   body text not null,
+  likes_count int not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_reviews_vehicle_id on public.reviews(vehicle_id);
 create index if not exists idx_reviews_user_id on public.reviews(user_id);
+create index if not exists idx_reviews_likes_count on public.reviews(likes_count desc);
 
 alter table public.reviews enable row level security;
 
@@ -123,8 +126,110 @@ create policy "Usuarios autenticados pueden crear reseñas" on public.reviews
 create policy "Usuarios pueden actualizar sus propias reseñas" on public.reviews
   for update using (auth.uid() = user_id);
 
-create policy "Usuarios pueden eliminar sus propias reseñas" on public.reviews
+create policy "Usuarios o administradores pueden eliminar reseñas" on public.reviews
+  for delete using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.profiles
+      where id = auth.uid() and is_admin = true
+    )
+  );
+
+-- ==========================================
+-- Tabla de Likes de Reseñas
+-- ==========================================
+create table if not exists public.review_likes (
+  id uuid primary key default gen_random_uuid(),
+  review_id uuid not null references public.reviews(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (review_id, user_id)
+);
+
+create index if not exists idx_review_likes_review_id on public.review_likes(review_id);
+create index if not exists idx_review_likes_user_id on public.review_likes(user_id);
+
+alter table public.review_likes enable row level security;
+
+create policy "Lectura pública de likes" on public.review_likes
+  for select using (true);
+
+create policy "Usuarios autenticados pueden dar like" on public.review_likes
+  for insert with check (auth.uid() = user_id);
+
+create policy "Usuarios pueden quitar su propio me gusta" on public.review_likes
   for delete using (auth.uid() = user_id);
+
+-- Trigger para mantener el contador de likes en public.reviews
+create or replace function public.handle_review_like_change()
+returns trigger as $$
+begin
+  if (TG_OP = 'INSERT') then
+    update public.reviews
+    set likes_count = likes_count + 1
+    where id = NEW.review_id;
+    return NEW;
+  elsif (TG_OP = 'DELETE') then
+    update public.reviews
+    set likes_count = greatest(0, likes_count - 1)
+    where id = OLD.review_id;
+    return OLD;
+  end if;
+  return null;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists on_review_like_change on public.review_likes;
+create trigger on_review_like_change
+  after insert or delete on public.review_likes
+  for each row execute function public.handle_review_like_change();
+
+-- ==========================================
+-- Tabla de Reportes de Reseñas
+-- ==========================================
+create table if not exists public.review_reports (
+  id uuid primary key default gen_random_uuid(),
+  review_id uuid not null references public.reviews(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  reason text not null,
+  details text,
+  status text not null default 'pending',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_review_reports_review_id on public.review_reports(review_id);
+create index if not exists idx_review_reports_status on public.review_reports(status);
+
+alter table public.review_reports enable row level security;
+
+create policy "Usuarios autenticados pueden crear reportes" on public.review_reports
+  for insert with check (auth.uid() = user_id);
+
+create policy "Administradores o reporteros pueden leer reportes" on public.review_reports
+  for select using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.profiles
+      where id = auth.uid() and is_admin = true
+    )
+  );
+
+create policy "Administradores pueden actualizar reportes" on public.review_reports
+  for update using (
+    exists (
+      select 1 from public.profiles
+      where id = auth.uid() and is_admin = true
+    )
+  );
+
+create policy "Administradores pueden eliminar reportes" on public.review_reports
+  for delete using (
+    exists (
+      select 1 from public.profiles
+      where id = auth.uid() and is_admin = true
+    )
+  );
 
 -- ==========================================
 -- Tabla de Resúmenes IA (Gemini)
@@ -148,4 +253,5 @@ create policy "Lectura pública de resúmenes IA" on public.ai_summaries
 
 create policy "Usuarios autenticados pueden guardar resúmenes IA" on public.ai_summaries
   for all using (true);
+
 

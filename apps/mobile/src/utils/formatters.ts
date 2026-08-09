@@ -5,11 +5,28 @@ import { getMappedModelName } from './modelMappings';
  * para que sean legibles y elegantes en la interfaz de usuario.
  */
 
+const BRAND_CORRECTIONS: Record<string, string> = {
+  'ACUR': 'Acura',
+  'ACURA': 'Acura',
+  'ALFA': 'Alfa Romeo',
+  'ALFA ROMEO': 'Alfa Romeo',
+  'MERCEDES': 'Mercedes-Benz',
+  'MERCEDES-BENZ': 'Mercedes-Benz',
+  'VW': 'Volkswagen',
+  'VOLKSWAGEN': 'Volkswagen',
+  'GREAT WALL': 'Great Wall',
+  'GWM': 'Great Wall Motors',
+};
+
 // Convierte TEXTO EN MAYÚSCULAS a Title Case (ej: "TOYOTA YARIS" -> "Toyota Yaris")
 export function toTitleCase(str: string): string {
   if (!str) return '';
-  return str
-    .trim()
+  const trimmed = str.trim();
+  const upper = trimmed.toUpperCase();
+  if (BRAND_CORRECTIONS[upper]) {
+    return BRAND_CORRECTIONS[upper];
+  }
+  return trimmed
     .toLowerCase()
     .split(' ')
     .map((word) => {
@@ -41,9 +58,12 @@ export function formatModelName(brand: string, model: string, version?: string |
     ? version.trim()
     : '';
 
-  // 4. Caso: Si el modelo es solo un número o motor (ej: "1.6") y la versión trae el nombre real
-  if (/^[\d.]+\s*(CC|KG)?$/i.test(cleanModel) && cleanVersion) {
-    return toTitleCase(`${cleanVersion} ${cleanModel}`);
+  // 4. Caso: Si el modelo es solo un número o cilindraje (ej: "150", "125CC", "250")
+  if (/^[\d.]+\s*(CC|KG)?$/i.test(cleanModel)) {
+    if (cleanVersion && cleanVersion.length > 2) {
+      return toTitleCase(cleanVersion);
+    }
+    return toTitleCase(cleanModel.toUpperCase().includes('CC') ? cleanModel : `${cleanModel} cc`);
   }
 
   // 5. Caso normal: Title Case limpio

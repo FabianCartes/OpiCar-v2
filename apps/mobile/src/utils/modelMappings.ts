@@ -8,10 +8,16 @@ export const BRAND_MODEL_MAPPINGS: Record<string, Record<string, string>> = {
   'ALFA ROMEO': {
     '145': '145',
     '146': '146',
+    'ALFA33': '33',
+    'ALFA75': '75',
+    'ALFA_SPORTWAGON': '156 Sportwagon',
   },
   'AUDI': {
     '100': '100 (Antecesor A6)',
-    '80': '80 (Antecesor A4)',
+    '80': '80 / 90 (Antecesor A4)',
+    '90': 'Quattro / 90',
+    'QUATTRO': 'Quattro',
+    '90 QUATTRO': 'Quattro / 90',
     'CABRIOLET': '80 Cabriolet',
     'RSQ3': 'RS Q3',
     'SQ5': 'SQ5 Performance',
@@ -34,19 +40,48 @@ export const BRAND_MODEL_MAPPINGS: Record<string, Record<string, string>> = {
     '30E': 'Serie 3 (330e)',
   },
   'CHEVROLET': {
-    '1.300_KG': 'N300 Max / Camión 1.300 kg',
-    '1300_KG': 'N300 Max / Camión 1.300 kg',
+    '1.300_KG': 'N300 Max',
+    '1300_KG': 'N300 Max',
+    '1.300 KG': 'N300 Max',
+    '1300 KG': 'N300 Max',
+    'N300': 'N300 Max',
+    'N400': 'N400 Max',
     'APACHE-10': 'Apache C-10',
     'APACHE-20': 'Apache C-20',
     'BEAUVILLE': 'Vandura Beauville',
     'BYSCAINE': 'Biscayne',
+    'B-10': 'C-10',
+    'B-20': 'C-20',
+    'C10': 'C-10',
+    'C20': 'C-20',
+    'C30': 'C-30',
+    'C100': 'C-100',
+    'C1500': 'C/K 1500',
+    'EL_CAMINO': 'El Camino',
+    'D CAB 2.8 AUT': 'D-Max 2.8',
+    'D-MAX': 'D-Max',
+    'NG TRAVERSE': 'Traverse',
+    'ONIX TURBO': 'Onix Turbo',
+    'SIN MODELO': 'Chevrolet Clásico',
   },
   'DATSUN': {
     '120': '120Y',
     '1200': '1200 Pickup',
+    '500KG': '500kg Pickup',
+    '500-KG': '500kg Pickup',
+    'KING-CAB': 'King Cab Pickup',
   },
   'FORD': {
-    '1.000_KG': 'F-1000 / Camión 1.000 kg',
+    '1.000_KG': 'F-1000 Camión',
+    '750_KGS.': 'F-750 Camión',
+    '750 KGS': 'F-750 Camión',
+    '12-M': 'Taunus 12M',
+    '17-M': 'Taunus 17M',
+    'CROWN_VICTOR.LX': 'Crown Victoria',
+    'DEL_REY': 'Del Rey',
+    'FORD RANGER P703': 'Ranger',
+    'SUPER_CLUB_WAGON': 'Club Wagon',
+    'SIN MODELO': 'Ford Clásico',
   },
   'GASGAS': {
     'EC': 'EC 300',
@@ -103,6 +138,7 @@ export const BRAND_MODEL_MAPPINGS: Record<string, Record<string, string>> = {
     '929': '929 Luce',
     'ARTIS': '323 Artis',
     'CREW': 'B-Series Crew Cab',
+    'SIN MODELO': 'Mazda Clásico',
   },
   'NISSAN': {
     '180': '180SX',
@@ -113,6 +149,11 @@ export const BRAND_MODEL_MAPPINGS: Record<string, Record<string, string>> = {
     '500-KG': 'Datsun 500kg Pickup',
     'AD-WAGON': 'AD Wagon',
     'C20': 'Vanette C20',
+    'C/S': 'Cabina Simple Pickup',
+    'CHASSIS-CORTO': 'Patrol Corto',
+    'CHASSIS-LARGO': 'Patrol Largo',
+    'CORTA': 'Terrano Corta',
+    'D/C': 'D21 / D22 Doble Cabina',
   },
   'PEUGEOT': {
     '106': '106',
@@ -136,7 +177,8 @@ export const BRAND_MODEL_MAPPINGS: Record<string, Record<string, string>> = {
     'HARDTOP': 'Leone Hardtop',
     'HATCHBACK': 'Leone Hatchback',
     'COUPE': 'Leone Coupé',
-    'UTILITARIO': 'Leone Utilitario',
+    'UTILITARIO': 'Rex Utilitario',
+    'CARRY-ALL': 'Sambar Carry-All',
   },
   'TOYOTA': {
     'ADVANTAGE': 'Hilux Advantage',
@@ -144,25 +186,127 @@ export const BRAND_MODEL_MAPPINGS: Record<string, Record<string, string>> = {
     'LITE': 'LiteAce',
     'STOUT': 'Stout Pickup',
     'LEXUS': 'Lexus Series',
+    'COROLLA SEDAN HV': 'Corolla Hybrid',
+    'COROLLA SEDAN': 'Corolla',
+    'COROLLA SPORT': 'Corolla Sport',
+    'COROLLA GR': 'GR Corolla',
+    'YARIS CROSS': 'Yaris Cross',
+    'YARIS GR': 'GR Yaris',
+  },
+  'VOLKSWAGEN': {
+    '211_KOMBI': 'Kombi Transporter',
+    '261': 'Kombi Pick-Up',
+    '262': 'Kombi Pick-Up',
+    '265': 'Kombi Pick-Up',
+    'CAMPER-KOMBI': 'Kombi Camper',
+    'FURGON_PANEL': 'Kombi Furgón',
+    'KLEINBUS': 'Kombi Kleinbus',
+    'KLEINBUS-KOMBI': 'Kombi Kleinbus',
+    'KARGMAN': 'Karmann Ghia',
+    'KARGMAN-GHIA': 'Karmann Ghia',
+    'JORKER': 'Joker Camper',
+    'NUEVA AMAROK': 'Amarok',
+    'SCIROCO': 'Scirocco',
+    'T.L.': 'TL 1600',
+  },
+  'SUZUKI': {
+    '100': 'AX 100',
+    '100CC': 'AX 100',
+    '125': 'GN 125 / EN 125',
+    '125CC': 'GN 125 / EN 125',
+    '125_CC': 'GN 125 / EN 125',
+    '150': 'Gixxer 150 / GSX 150',
+    '150CC': 'Gixxer 150 / GSX 150',
+    '150_CC': 'Gixxer 150 / GSX 150',
+    '200': 'DR 200',
+    '200CC': 'DR 200',
+    '250': 'Inazuma 250 / V-Strom 250',
+    '250CC': 'Inazuma 250 / V-Strom 250',
+    '250_CC': 'Inazuma 250 / V-Strom 250',
+    '400': 'DR-Z 400',
+    '400CC': 'DR-Z 400',
+    '600': 'GSX-R 600',
+    '600CC': 'GSX-R 600',
+    '650': 'V-Strom 650 / DR 650',
+    '650CC': 'V-Strom 650 / DR 650',
+    '750': 'GSX-R 750',
+    '750CC': 'GSX-R 750',
+    '1000': 'GSX-R 1000 / V-Strom 1000',
+    '1000CC': 'GSX-R 1000 / V-Strom 1000',
+    'AX100': 'AX 100',
+    'EN125': 'EN 125 2A',
+    'GN125': 'GN 125 H',
+    'GIXXER': 'Gixxer 150',
+    'AN125': 'AN 125 Burgman',
+    'GSX150': 'GSX-R 150 / GSX-S 150',
+  },
+  'YAMAHA': {
+    '125': 'YBR 125 / FZ 125',
+    '125CC': 'YBR 125 / FZ 125',
+    '150': 'FZ 16 / FZN 150',
+    '150CC': 'FZ 16 / FZN 150',
+    '250': 'Fazer 250 / XTZ 250',
+    '250CC': 'Fazer 250 / XTZ 250',
+    '300': 'MT-03 / YZF-R3',
+    '300CC': 'MT-03 / YZF-R3',
+    '600': 'YZF-R6 / XJ6',
+    '600CC': 'YZF-R6 / XJ6',
+    '700': 'MT-07 / Ténéré 700',
+    '700CC': 'MT-07 / Ténéré 700',
+    '900': 'MT-09 / Tracer 900',
+    '900CC': 'MT-09 / Tracer 900',
+    '1000': 'YZF-R1',
+    '1000CC': 'YZF-R1',
+  },
+  'KAWASAKI': {
+    '300': 'Ninja 300 / Z300',
+    '300CC': 'Ninja 300 / Z300',
+    '400': 'Ninja 400 / Z400',
+    '400CC': 'Ninja 400 / Z400',
+    '650': 'Ninja 650 / Versys 650 / Z650',
+    '650CC': 'Ninja 650 / Versys 650 / Z650',
+    '900': 'Z900',
+    '900CC': 'Z900',
+    '1000': 'Ninja ZX-10R / Versys 1000',
+    '1000CC': 'Ninja ZX-10R / Versys 1000',
+  },
+  'KTM': {
+    '200': 'Duke 200 / RC 200',
+    '200CC': 'Duke 200 / RC 200',
+    '250': 'Duke 250 / Adventure 250',
+    '250CC': 'Duke 250 / Adventure 250',
+    '390': 'Duke 390 / RC 390 / Adventure 390',
+    '390CC': 'Duke 390 / RC 390 / Adventure 390',
+    '690': 'Enduro R / SMC R 690',
+    '690CC': 'Enduro R / SMC R 690',
+    '790': 'Duke 790 / Adventure 790',
+    '790CC': 'Duke 790 / Adventure 790',
+    '890': 'Duke 890 / Adventure 890',
+    '890CC': 'Duke 890 / Adventure 890',
+    '1290': 'Super Duke R 1290',
+    '1290CC': 'Super Duke R 1290',
   },
 };
 
 /**
- * Normaliza el nombre del modelo usando el diccionario comercial si existe
+ * Normaliza el nombre del modelo usando el diccionario comercial si existe.
+ * Realiza una comparación flexible ignorando guiones, espacios, guiones bajos y puntos.
  */
 export function getMappedModelName(brand: string, model: string): string | null {
   if (!brand || !model) return null;
   const upperBrand = brand.trim().toUpperCase();
-  const upperModel = model.trim().toUpperCase().replace(/_/g, ' ');
+  const cleanModel = model.trim().toUpperCase();
 
   const brandMappings = BRAND_MODEL_MAPPINGS[upperBrand];
-  if (brandMappings) {
-    if (brandMappings[upperModel]) {
-      return brandMappings[upperModel];
-    }
-    const noSpaceModel = upperModel.replace(/\s+/g, '');
-    if (brandMappings[noSpaceModel]) {
-      return brandMappings[noSpaceModel];
+  if (!brandMappings) return null;
+
+  // Normalización estricta: remover espacios, guiones bajos, guiones y puntos para la búsqueda
+  const targetNorm = cleanModel.replace(/[\s_\-\.]+/g, '');
+
+  for (const [key, mappedName] of Object.entries(brandMappings)) {
+    const keyNorm = key.replace(/[\s_\-\.]+/g, '');
+    if (keyNorm === targetNorm) {
+      return mappedName;
     }
   }
 

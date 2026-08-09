@@ -30,6 +30,8 @@ export interface Review {
   user_id: string;
   rating: number;
   body: string;
+  likes_count?: number;
+  user_has_liked?: boolean;
   created_at: string;
   updated_at?: string;
   profiles?: {
@@ -42,6 +44,22 @@ export interface Review {
     model?: string;
     brand?: string;
   };
+}
+
+export interface ReviewReport {
+  id: string;
+  review_id: string;
+  user_id: string;
+  reason: string;
+  details?: string | null;
+  status: 'pending' | 'dismissed' | 'resolved';
+  created_at: string;
+  updated_at?: string;
+  profiles?: {
+    display_name: string | null;
+    avatar_url: string | null;
+  };
+  reviews?: Review;
 }
 
 export interface AISummary {

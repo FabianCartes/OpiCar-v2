@@ -51,22 +51,27 @@ export const vehicleService = {
       const selectFields = 'id, brand, model, version, year, fuel_type, engine_cc, transmission';
 
       if (cleanBrand && cleanBrand !== 'Todas' && !cleanSearch && (!cleanFuel || cleanFuel === 'Todos')) {
-        // Consulta directa optimizada por marca única en 1 solo viaje a Supabase
-        const { data, error } = await supabase
-          .from('vehicles')
-          .select(selectFields)
-          .ilike('brand', `%${cleanBrand}%`)
-          .order('model', { ascending: true })
-          .order('year', { ascending: false })
-          .limit(2500);
+        // Consulta paginada por marca única para obtener el 100% de los modelos sin corte de PostgREST
+        const pageSize = 1000;
+        let p = 0;
+        while (true) {
+          const { data, error } = await supabase
+            .from('vehicles')
+            .select(selectFields)
+            .ilike('brand', `%${cleanBrand}%`)
+            .order('model', { ascending: true })
+            .order('year', { ascending: false })
+            .range(p * pageSize, (p + 1) * pageSize - 1);
 
-        if (!error && data) {
+          if (error || !data || data.length === 0) break;
           allRows.push(...(data as Vehicle[]));
+          if (data.length < pageSize) break;
+          p++;
         }
       } else {
-        // Para catálogo general o búsquedas con filtros múltiples (1 o 2 páginas máximo)
+        // Para catálogo general o búsquedas con filtros múltiples
         const isFiltering = Boolean(cleanBrand && cleanBrand !== 'Todas') || Boolean(cleanSearch) || Boolean(cleanFuel && cleanFuel !== 'Todos');
-        const maxPages = isFiltering ? 3 : 2;
+        const maxPages = isFiltering ? 5 : 3;
         const pageSize = 1000;
 
         for (let p = 0; p < maxPages; p++) {
@@ -212,23 +217,35 @@ export const vehicleService = {
   async getModelVariants(brand: string, model: string): Promise<Vehicle[]> {
     try {
       const cleanBaseModel = model.trim().replace(/\s+\d{3,5}$/, '').trim().toUpperCase();
-
-      // Buscar qué claves del SII mapean a este modelo comercial
-      const rawMatches: string[] = [cleanBaseModel];
       const brandUpper = brand.trim().toUpperCase();
       const brandMap = BRAND_MODEL_MAPPINGS[brandUpper];
 
+      const rawMatches: string[] = [];
+
+      // Si el modelo contiene barras "/", separar en términos individuales (ej. "GN 125 / EN 125" -> ["GN 125", "EN 125"])
+      cleanBaseModel.split(/[\/\\]+/).forEach((part) => {
+        const p = part.trim();
+        if (p) rawMatches.push(p);
+      });
+
       if (brandMap) {
         for (const [rawK, mappedV] of Object.entries(brandMap)) {
-          if (mappedV.trim().toUpperCase() === cleanBaseModel) {
+          const cleanMapped = mappedV.trim().toUpperCase();
+          if (
+            cleanMapped === cleanBaseModel ||
+            rawMatches.some((rm) => cleanMapped.includes(rm) || rm.includes(cleanMapped))
+          ) {
             rawMatches.push(rawK.toUpperCase());
           }
         }
       }
 
-      // Crear condición de filtro OR en Supabase para traer solo variantes reales del modelo
-      const uniqueMatches = Array.from(new Set(rawMatches));
-      const orConditions = uniqueMatches.map((m) => `model.ilike.%${m}%`).join(',');
+      // Sanear términos quitando barras y símbolos problemáticos para PostgREST
+      const sanitizedMatches = Array.from(new Set(rawMatches))
+        .map((m) => m.replace(/[\/\\]+/g, ' ').trim())
+        .filter((m) => m.length > 0);
+
+      const orConditions = sanitizedMatches.map((m) => `model.ilike.%${m}%`).join(',');
 
       const { data, error } = await supabase
         .from('vehicles')
@@ -237,9 +254,16 @@ export const vehicleService = {
         .or(orConditions)
         .order('year', { ascending: false });
 
-      if (error || !data) {
-        console.error('Error fetching model variants:', error?.message);
-        return [];
+      if (error || !data || data.length === 0) {
+        // Fallback: traer vehículos de esa marca para evitar estado de carga infinito
+        const { data: fallbackData } = await supabase
+          .from('vehicles')
+          .select('*')
+          .ilike('brand', `%${brand.trim()}%`)
+          .order('year', { ascending: false })
+          .limit(30);
+
+        return (fallbackData as Vehicle[]) || [];
       }
 
       return data as Vehicle[];
@@ -277,7 +301,12 @@ export const vehicleService = {
       }
 
       if (brand.trim() && brand !== 'Todas') {
-        query = query.eq('brand', brand.trim());
+        const upperB = brand.trim().toUpperCase();
+        if (upperB === 'ACURA' || upperB === 'ACUR') {
+          query = query.in('brand', ['ACURA', 'ACUR']);
+        } else {
+          query = query.eq('brand', brand.trim());
+        }
       }
 
       if (fuelType.trim() && fuelType !== 'Todos') {
