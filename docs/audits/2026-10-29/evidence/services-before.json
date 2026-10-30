@@ -1,0 +1,35 @@
+{
+  "checkedAt": "2026-10-29T23:38:24.939Z",
+  "writesPerformed": false,
+  "paidGenerationPerformed": false,
+  "results": [
+    {
+      "service": "cloudinary_admin",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 937
+    },
+    {
+      "service": "gemini_models_readonly",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 1574,
+      "availableModels": 50
+    },
+    {
+      "service": "supabase_auth",
+      "state": "unreachable",
+      "reason": "ENOTFOUND"
+    },
+    {
+      "service": "supabase_database",
+      "state": "unreachable",
+      "reason": "ENOTFOUND"
+    },
+    {
+      "service": "supabase_storage",
+      "state": "unreachable",
+      "reason": "ENOTFOUND"
+    }
+  ]
+}

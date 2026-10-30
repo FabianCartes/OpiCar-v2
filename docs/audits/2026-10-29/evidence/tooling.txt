@@ -1,0 +1,53 @@
+Environment: Windows / PowerShell, Node.js 22.20.0, npm 10.9.3.
+Date: 2026-10-29, America/Santiago.
+
+$ npm run lint
+> turbo run lint
+turbo 2.10.7
+Could not resolve workspace.
+Missing devEngines.packageManager or legacy packageManager field in package.json.
+Exit: 1
+
+$ npm run build
+> turbo run build
+turbo 2.10.7
+Could not resolve workspace.
+Missing devEngines.packageManager or legacy packageManager field in package.json.
+Exit: 1
+
+$ npx --no-install turbo run build --dangerously-disable-package-manager-check
+Found pipeline field instead of tasks.
+turbo.json:3:15
+Changed in 2.0: pipeline has been renamed to tasks.
+Exit: 1
+
+$ npx --no-install expo install --check
+Networking has been disabled.
+Unable to reach well-known versions endpoint. Using local dependency map expo/bundledNativeModules.json for version validation.
+Dependency validation is unreliable in offline-mode.
+Dependencies are up to date.
+Exit: 0 (local dependency map only; not a complete expo-doctor run).
+
+$ npm audit --json --ignore-scripts
+Exit: 1 (vulnerabilities found; online request succeeded).
+19 affected package records: critical=1, high=9, moderate=4, low=5.
+Full response: npm-audit.json.
+
+$ node --test docs/audits/2026-10-29/reproduce.cjs
+Exit: 1 (intentionally failing healthy-behavior assertions that reproduce existing defects).
+14 tests: pass=3, fail=11; nine finding IDs reproduced.
+Full output: reproduce.tap.
+
+$ npm run typecheck --workspace mobile
+Exit: 2; 12 TypeScript diagnostics.
+Full output: typecheck.txt.
+
+Supabase read-only requests failed with ENOTFOUND. No database mutations were attempted.
+Browser automation did not complete page opening (two tool timeouts); no authenticated UI coverage claimed.
+No dependency upgrades, source fixes, commits, pushes, or deployments were performed.
+
+Python syntax: 55 files parsed successfully with ast.parse, without importing or executing them.
+
+Direct Expo export completed successfully for both web and Android, exit 0.
+This does not change the failing root npm build/lint or TypeScript results.
+See export.txt. The temporary bundle used AUDIT_PUBLIC_KEY_MARKER, not a real Gemini key.

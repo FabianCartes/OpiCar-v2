@@ -1,0 +1,135 @@
+
+> opicar-v2@1.0.0 test:integration
+> node --test tests/integration/*.test.mjs
+
+TAP version 13
+# Subtest: Servicios remote: catálogo completo, permisos y persistencia
+    # Subtest: catálogo cuenta más de 2000 modelos y pagina en servidor
+    ok 1 - catálogo cuenta más de 2000 modelos y pagina en servidor
+      ---
+      duration_ms: 0.4701
+      type: 'test'
+      ...
+    # Subtest: última página no pierde modelos
+    ok 2 - última página no pierde modelos
+      ---
+      duration_ms: 373.7547
+      type: 'test'
+      ...
+    # Subtest: filtro año y modelo exacto
+    ok 3 - filtro año y modelo exacto
+      ---
+      duration_ms: 638.4647
+      type: 'test'
+      ...
+    # Subtest: variantes por identidad estable y marcas
+    ok 4 - variantes por identidad estable y marcas
+      ---
+      duration_ms: 938.344
+      type: 'test'
+      ...
+    # Subtest: reseña única aun cambiando a otra variante del mismo modelo
+    ok 5 - reseña única aun cambiando a otra variante del mismo modelo
+      ---
+      duration_ms: 846.2327
+      type: 'test'
+      ...
+    # Subtest: perfil editable sin permitir convertirse en administrador
+    ok 6 - perfil editable sin permitir convertirse en administrador
+      ---
+      duration_ms: 575.9422
+      type: 'test'
+      ...
+    # Subtest: crear reseña y rechazar duplicados por modelo
+    ok 7 - crear reseña y rechazar duplicados por modelo
+      ---
+      duration_ms: 556.3473
+      type: 'test'
+      ...
+    # Subtest: likes de reseñas atómicos y contador protegido
+    ok 8 - likes de reseñas atómicos y contador protegido
+      ---
+      duration_ms: 627.1964
+      type: 'test'
+      ...
+    # Subtest: resúmenes sólo escribibles por servidor e invalidados al editar
+    ok 9 - resúmenes sólo escribibles por servidor e invalidados al editar
+      ---
+      duration_ms: 814.3235
+      type: 'test'
+      ...
+    # Subtest: favoritos persisten y son privados
+    ok 10 - favoritos persisten y son privados
+      ---
+      duration_ms: 984.8937
+      type: 'test'
+      ...
+    # Subtest: paquetes privados no visibles para otro usuario
+    ok 11 - paquetes privados no visibles para otro usuario
+      ---
+      duration_ms: 569.0439
+      type: 'test'
+      ...
+    # Subtest: likes de paquetes consultan estado real del servidor
+    ok 12 - likes de paquetes consultan estado real del servidor
+      ---
+      duration_ms: 742.5558
+      type: 'test'
+      ...
+    # Subtest: límite de dos paquetes en servidor
+    ok 13 - límite de dos paquetes en servidor
+      ---
+      duration_ms: 405.9419
+      type: 'test'
+      ...
+    # Subtest: avatar: propietario puede subir, otro usuario no puede reemplazarlo
+    ok 14 - avatar: propietario puede subir, otro usuario no puede reemplazarlo
+      ---
+      duration_ms: 870.393
+      type: 'test'
+      ...
+    # Subtest: reportes sólo moderables por administrador
+    ok 15 - reportes sólo moderables por administrador
+      ---
+      duration_ms: 1434.9836
+      type: 'test'
+      ...
+    # Subtest: presupuesto IA sólo consumible por servidor y limitado por usuario
+    ok 16 - presupuesto IA sólo consumible por servidor y limitado por usuario
+      ---
+      duration_ms: 1489.7427
+      type: 'test'
+      ...
+    # Subtest: verificación OTP de una cuenta local
+    ok 17 - verificación OTP de una cuenta local
+      ---
+      duration_ms: 473.2718
+      type: 'test'
+      ...
+    # Subtest: corregir el modelo de una variante mantiene sus reseñas asociadas
+    ok 18 - corregir el modelo de una variante mantiene sus reseñas asociadas
+      ---
+      duration_ms: 792.0528
+      type: 'test'
+      ...
+    # Subtest: una fusión con reseñas duplicadas se rechaza sin borrar opiniones
+    ok 19 - una fusión con reseñas duplicadas se rechaza sin borrar opiniones
+      ---
+      duration_ms: 1436.1369
+      type: 'test'
+      ...
+    1..19
+ok 1 - Servicios remote: catálogo completo, permisos y persistencia
+  ---
+  duration_ms: 24541.336
+  type: 'test'
+  ...
+1..1
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 24721.6394

@@ -1,0 +1,269 @@
+TAP version 13
+# Subtest: AUD-06: catalog includes model 2001 instead of caching only the first 2000 rows
+not ok 1 - AUD-06: catalog includes model 2001 instead of caching only the first 2000 rows
+  ---
+  duration_ms: 228.7547
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:101:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2000 !== 2001
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2001
+  actual: 2000
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:105:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: AUD-07: requested model year is respected
+not ok 2 - AUD-07: requested model year is respected
+  ---
+  duration_ms: 92.3856
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:108:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:112:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-08: opening a mapped Porsche model retrieves its original variants
+not ok 3 - AUD-08: opening a mapped Porsche model retrieves its original variants
+  ---
+  duration_ms: 69.4093
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:116:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Mapped label must retain the original model identity
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:122:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-09: package create propagates a rejected remote insert
+not ok 4 - AUD-09: package create propagates a rejected remote insert
+  ---
+  duration_ms: 26.2542
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:125:1'
+  failureType: 'testCodeFailure'
+  error: 'Cannot report publication success when the server rejected it'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:129:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-09: package update propagates a rejected remote update
+not ok 5 - AUD-09: package update propagates a rejected remote update
+  ---
+  duration_ms: 20.7047
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:132:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:136:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-09: package delete propagates a rejected remote delete
+not ok 6 - AUD-09: package delete propagates a rejected remote delete
+  ---
+  duration_ms: 26.6968
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:139:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:142:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-10: private local packages are not exposed to a different signed-in user
+not ok 7 - AUD-10: private local packages are not exposed to a different signed-in user
+  ---
+  duration_ms: 24.0664
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:145:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:149:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-11: removing a package like on a new device uses the server state
+not ok 8 - AUD-11: removing a package like on a new device uses the server state
+  ---
+  duration_ms: 23.0696
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:152:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:160:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-12: an accepted local favorite survives a refresh after server rejection
+not ok 9 - AUD-12: an accepted local favorite survives a refresh after server rejection
+  ---
+  duration_ms: 59.7988
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:163:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    false !== true
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:168:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-14: editing review content invalidates the cached AI summary
+not ok 10 - AUD-14: editing review content invalidates the cached AI summary
+  ---
+  duration_ms: 13.0619
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:171:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected "actual" to be strictly unequal to:
+    
+    'OLD_REVIEW_VERDICT'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'OLD_REVIEW_VERDICT'
+  actual: 'OLD_REVIEW_VERDICT'
+  operator: 'notStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:179:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: AUD-15: AI fallback does not fabricate a displacement for an electric vehicle
+not ok 11 - AUD-15: AI fallback does not fabricate a displacement for an electric vehicle
+  ---
+  duration_ms: 10.3714
+  type: 'test'
+  location: 'C:\\Users\\fabia\\Desktop\\OpiCar-v2\\docs\\audits\\2026-10-29\\reproduce.cjs:182:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    true !== false
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: false
+  actual: true
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\Users\fabia\Desktop\OpiCar-v2\docs\audits\2026-10-29\reproduce.cjs:185:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: CONTROL: a small catalog supports ordinary pagination
+ok 12 - CONTROL: a small catalog supports ordinary pagination
+  ---
+  duration_ms: 38.5785
+  type: 'test'
+  ...
+# Subtest: CONTROL: server favorites are read correctly
+ok 13 - CONTROL: server favorites are read correctly
+  ---
+  duration_ms: 58.6441
+  type: 'test'
+  ...
+# Subtest: CONTROL: reviews reject ratings outside 1 to 5
+ok 14 - CONTROL: reviews reject ratings outside 1 to 5
+  ---
+  duration_ms: 20.139
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 3
+# fail 11
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1326.5989

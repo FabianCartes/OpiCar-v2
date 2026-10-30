@@ -1,0 +1,16 @@
+{
+  "backupDirectory": "C:/Users/fabia/AppData/Local/Temp/opicar-remote-backup-2026-10-30T00-59-54-233Z",
+  "counts": {
+    "vehicles": 82034,
+    "profiles": 2,
+    "reviews": 5,
+    "review_likes": 1,
+    "review_reports": 1,
+    "ai_summaries": 231,
+    "vehicle_packages": 0,
+    "package_likes": 0,
+    "image_review_queue": 481
+  },
+  "duplicateReviewGroups": 0,
+  "scope": "public application tables; excludes Auth users and storage objects"
+}

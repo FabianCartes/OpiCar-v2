@@ -1,3 +1,7 @@
+import { getPackageImages } from '../services/packageImageService';
+import { onDataChange } from '../lib/dataEvents';
+import { errorMessage } from '../lib/serviceErrors';
+import { appAlert as Alert } from '../components/AlertProvider';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Modal,
@@ -7,66 +11,95 @@ import {
   ScrollView,
   ActivityIndicator,
   RefreshControl,
-  Alert,
+  Image,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { packageService, VehiclePackage } from '../services/packageService';
 import { vehicleService } from '../services/vehicleService';
 import { GroupedVehicleModel } from '../types/vehicle';
 import { toTitleCase } from '../utils/formatters';
+import { getVehicleBodyTypeInfo } from '../utils/vehicleHelpers';
 import { CreatePackageModal } from './CreatePackageModal';
 import { PackageDetailModal } from './PackageDetailModal';
+import { OpiCarAlertModal, OpiCarAlertConfig } from './OpiCarAlertModal';
+import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../lib/supabase';
 
 interface PackagesExplorerModalProps {
   visible: boolean;
   userId?: string;
   authorName?: string;
   onClose: () => void;
-  onSelectModel: (groupedModel: GroupedVehicleModel) => void;
+  onSelectModel?: (groupedModel: GroupedVehicleModel) => void;
   onRequestLogin?: () => void;
 }
 
 export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
-  visible,
   userId,
   authorName,
   onClose,
   onSelectModel,
   onRequestLogin,
+  visible,
 }) => {
+  const { user: authUser } = useAuth();
+  const effectiveUserId = userId || authUser?.id;
+  const [activeTab, setActiveTab] = useState<'public' | 'mine'>('public');
   const [packages, setPackages] = useState<VehiclePackage[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'public' | 'mine'>('public');
 
-  // Modales secundarios
   const [createModalVisible, setCreateModalVisible] = useState<boolean>(false);
   const [editingPackage, setEditingPackage] = useState<VehiclePackage | null>(null);
   const [selectedPackageForDetail, setSelectedPackageForDetail] = useState<VehiclePackage | null>(null);
+  const [packageCarImages, setPackageCarImages] = useState<Record<string, string>>({});
 
-  const fetchPackages = useCallback(async () => {
+  useEffect(() => {
+    if (!packages || packages.length === 0) return;
+    let isMounted = true;
+    (async () => {
+      try {
+        const images=await getPackageImages(packages.flatMap(p=>p.items));
+        const map: Record<string,string>={};
+        Object.entries(images).forEach(([key,image])=>{ if(image.image_url) map[key]=image.image_url; });
+        if(isMounted) setPackageCarImages(map);
+      } catch (e) {
+        console.warn('Error loading package car images:', e);
+      }
+    })();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [packages]);
+
+  // Ventana emergente personalizada
+  const [alertConfig, setAlertConfig] = useState<OpiCarAlertConfig>({
+    visible: false,
+    title: '',
+    message: '',
+  });
+
+  const loadPackages = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await packageService.getPublicPackages(userId);
-      setPackages(data);
-    } catch (e) {
-      console.error('Error fetching packages:', e);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
+      const list = await packageService.getPublicPackages(userId); setPackages(list);
+    } catch (err) { Alert.alert('No se pudieron cargar los paquetes', errorMessage(err, 'Revisa la conexión e inténtalo nuevamente.')); }
+    finally { setLoading(false); }
   }, [userId]);
 
   useEffect(() => {
     if (visible) {
-      fetchPackages();
+      loadPackages();
     }
-  }, [visible, fetchPackages]);
+  }, [visible, loadPackages]);
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setRefreshing(true);
-    fetchPackages();
+    try { const list = await packageService.getPublicPackages(userId); setPackages(list); }
+    catch (err) { Alert.alert('No se pudieron actualizar los paquetes', errorMessage(err, 'Revisa la conexión.')); }
+    finally { setRefreshing(false); }
   };
 
   const handleToggleLike = async (pkg: VehiclePackage) => {
@@ -76,10 +109,10 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
     }
 
     const currentlyLiked = Boolean(pkg.user_has_liked);
-    const currentCount = pkg.likes_count;
+    const currentCount = pkg.likes_count || 0;
 
-    setPackages((prev) => {
-      const updated = prev.map((p) => {
+    setPackages((prev) =>
+      prev.map((p) => {
         if (p.id === pkg.id) {
           return {
             ...p,
@@ -88,14 +121,8 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
           };
         }
         return p;
-      });
-
-      return updated.sort((a, b) => {
-        const diff = b.likes_count - a.likes_count;
-        if (diff !== 0) return diff;
-        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      });
-    });
+      })
+    );
 
     if (selectedPackageForDetail && selectedPackageForDetail.id === pkg.id) {
       setSelectedPackageForDetail((prev) =>
@@ -109,8 +136,13 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
       );
     }
 
-    const { error } = await packageService.toggleLikePackage(pkg.id, userId);
+    const { error, liked, newCount } = await packageService.toggleLikePackage(pkg.id, userId);
+    if (!error) {
+      setPackages(previous => previous.map(p => p.id === pkg.id ? {...p, user_has_liked:liked, likes_count:newCount} : p));
+      setSelectedPackageForDetail(previous => previous?.id === pkg.id ? {...previous,user_has_liked:liked,likes_count:newCount} : previous);
+    }
     if (error) {
+      setSelectedPackageForDetail(previous => previous?.id === pkg.id ? {...previous,user_has_liked:currentlyLiked,likes_count:currentCount} : previous);
       setPackages((prev) =>
         prev.map((p) => {
           if (p.id === pkg.id) {
@@ -123,44 +155,60 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
           return p;
         })
       );
-      Alert.alert('Error', error);
+      setAlertConfig({
+        visible: true,
+        type: 'danger',
+        title: 'ERROR',
+        message: error,
+        onConfirm: () => setAlertConfig((prev) => ({ ...prev, visible: false })),
+      });
     }
   };
 
   const handleSelectVehicleItem = async (brand: string, model: string) => {
     try {
-      const res = await vehicleService.getGroupedVehicles({
-        brand,
-        search: model,
-        page: 1,
-        limit: 5,
-      });
-
-      const matched = res.groupedModels.find(
-        (gm) => gm.brand.toUpperCase() === brand.toUpperCase() && gm.model.toUpperCase() === model.toUpperCase()
-      ) || res.groupedModels[0];
+      const matched = await vehicleService.getModelByName(brand, model);
 
       if (matched) {
         onClose();
-        onSelectModel(matched);
+        if (onSelectModel) onSelectModel(matched);
       } else {
-        Alert.alert('Aviso', `No se encontró la ficha activa para ${brand} ${model}.`);
+        setAlertConfig({
+          visible: true,
+          type: 'info',
+          title: 'AVISO',
+          message: `No se encontró la ficha activa para ${brand} ${model}.`,
+          onConfirm: () => setAlertConfig((prev) => ({ ...prev, visible: false })),
+        });
       }
     } catch (e) {
-      console.error('Error opening vehicle from package:', e);
+      Alert.alert('No se pudo abrir la ficha', errorMessage(e, 'Revisa la conexión.'));
     }
   };
 
-  const handleOpenCreateModal = () => {
-    if (!userId) {
+  const handleOpenCreateModal = async () => {
+    if (!effectiveUserId) {
       if (onRequestLogin) onRequestLogin();
+      return;
+    }
+    let count: number;
+    try { count = await packageService.getUserPackagesCount(effectiveUserId); }
+    catch (err) { Alert.alert('No se pudo comprobar tu cuenta', errorMessage(err, 'Revisa la conexión.')); return; }
+    if (count >= 2) {
+      setAlertConfig({
+        visible: true,
+        type: 'info',
+        title: 'LÍMITE ALCANZADO',
+        message: 'Solamente pueden crearse 2 paquetes por persona.',
+        onConfirm: () => setAlertConfig((prev) => ({ ...prev, visible: false })),
+      });
       return;
     }
     setEditingPackage(null);
     setCreateModalVisible(true);
   };
 
-  const handleOpenEditModal = (pkg: VehiclePackage) => {
+  const handleEditPackage = (pkg: VehiclePackage) => {
     setEditingPackage(pkg);
     setCreateModalVisible(true);
   };
@@ -168,48 +216,60 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
   const handleDeletePackage = async (pkg: VehiclePackage) => {
     if (!userId) return;
 
-    Alert.alert(
-      'Eliminar Paquete',
-      `¿Deseas eliminar el paquete "${pkg.title}"?`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: async () => {
-            const ok = await packageService.deletePackage(pkg.id, userId);
-            if (ok) {
-              setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
-              if (selectedPackageForDetail?.id === pkg.id) {
-                setSelectedPackageForDetail(null);
-              }
-            } else {
-              Alert.alert('Error', 'No se pudo eliminar el paquete.');
-            }
-          },
-        },
-      ]
-    );
+    setAlertConfig({
+      visible: true,
+      type: 'confirm',
+      title: '¿ELIMINAR PAQUETE?',
+      message: `¿Estás seguro de que deseas eliminar tu paquete "${pkg.title}"? Esta acción es permanente.`,
+      confirmText: 'ELIMINAR',
+      cancelText: 'CANCELAR',
+      onConfirm: async () => {
+        setAlertConfig((prev) => ({ ...prev, loading: true }));
+        const ok = await packageService.deletePackage(pkg.id, userId);
+        setAlertConfig((prev) => ({ ...prev, visible: false, loading: false }));
+        if (ok) {
+          setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
+          if (selectedPackageForDetail?.id === pkg.id) {
+            setSelectedPackageForDetail(null);
+          }
+        } else {
+          setAlertConfig({
+            visible: true,
+            type: 'danger',
+            title: 'ERROR',
+            message: 'No se pudo eliminar el paquete. Inténtalo de nuevo.',
+            onConfirm: () => setAlertConfig((prev) => ({ ...prev, visible: false })),
+          });
+        }
+      },
+    });
   };
 
   const displayedPackages = activeTab === 'mine'
     ? packages.filter((p) => userId && p.user_id === userId)
-    : packages;
+    : packages.filter((p) => p.is_public !== false);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <View className="flex-1 bg-[#000000]">
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={false}
+      statusBarTranslucent={true}
+      presentationStyle="fullScreen"
+      onRequestClose={onClose}
+    >
+      <View style={{ flex: 1, backgroundColor: '#000000' }}>
         {/* Top Header */}
         <View className="bg-[#000000] pt-12 pb-3 px-5 border-b border-[#262626] flex-row items-center justify-between z-10">
           <View className="flex-row items-center space-x-2">
-            <Ionicons name="cube" size={20} color="#C1121F" style={{ marginRight: 6 }} />
+            <Ionicons name="cube" size={20} color="#E6192E" style={{ marginRight: 6 }} />
             <Text className="text-base font-bold font-sans text-[#F9F9F9]">
               PAQUETES DE AUTOS
             </Text>
           </View>
 
-          <TouchableOpacity
-            onPress={onClose}
+          <TouchableOpacity accessibilityRole="button"
+            accessibilityLabel="Cerrar" onPress={onClose}
             className="w-8 h-8 rounded-full bg-[#141414] border border-[#262626] items-center justify-center"
           >
             <Ionicons name="close" size={18} color="#A7A7A7" />
@@ -217,18 +277,18 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
         </View>
 
         <LinearGradient
-          colors={['#2A2A2A', '#121212', '#050505']}
+          colors={['#121212', '#080808', '#000000']}
           start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+          end={{ x: 0, y: 1 }}
           style={{ flex: 1 }}
         >
           <View className="flex-1 px-4 pt-4">
             {/* Pestañas: Públicos vs Mis Paquetes */}
             <View className="flex-row bg-[#141414] border border-[#262626] p-1 rounded-2xl mb-4">
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 onPress={() => setActiveTab('public')}
                 className={`flex-1 py-2.5 rounded-xl items-center flex-row justify-center space-x-1.5 ${
-                  activeTab === 'public' ? 'bg-[#C1121F]' : ''
+                  activeTab === 'public' ? 'bg-[#E6192E]' : ''
                 }`}
               >
                 <Ionicons
@@ -245,7 +305,7 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 onPress={() => {
                   if (!userId) {
                     if (onRequestLogin) onRequestLogin();
@@ -285,7 +345,7 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
                 </Text>
               </View>
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 onPress={handleOpenCreateModal}
                 className="bg-[#C1121F] active:bg-[#9E0D1B] px-3.5 py-2 rounded-xl flex-row items-center space-x-1.5"
               >
@@ -314,7 +374,7 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
                     ? 'Crea tu primera colección personalizada de autos para la comunidad haciendo clic en "Crear".'
                     : 'Sé el primero en publicar un paquete temático de autos.'}
                 </Text>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={handleOpenCreateModal}
                   className="bg-[#C1121F] active:bg-[#9E0D1B] px-4 py-2.5 rounded-xl flex-row items-center space-x-1"
                 >
@@ -334,88 +394,156 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
                   const isOwner = userId && pkg.user_id === userId;
 
                   return (
-                    <TouchableOpacity
+                    <View
                       key={pkg.id}
-                      activeOpacity={0.9}
-                      onPress={() => setSelectedPackageForDetail(pkg)}
+
+
                       className="bg-[#141414] border border-[#262626] active:border-[#C1121F] p-4 rounded-2xl mb-4"
                     >
-                      {/* Header del paquete */}
-                      <View className="flex-row justify-between items-start mb-2">
-                        <View className="flex-1 pr-3">
-                          <Text className="text-base font-bold font-sans text-[#F9F9F9] tracking-tight">
-                            {pkg.title}
-                          </Text>
-                          <Text className="text-[11px] font-sans text-[#A7A7A7] mt-0.5">
-                            Publicado por <Text className="text-[#F9F9F9] font-medium">{pkg.author_name}</Text>
+                      {/* FILA SUPERIOR: CANTIDAD DE AUTOS + CREADOR + BOTÓN DE LIKE */}
+                      <View className="flex-row justify-between items-center mb-3">
+                        <View className="flex-row items-center flex-1 pr-2">
+                          <View className="flex-row items-center bg-[#E6192E]/15 border border-[#E6192E]/40 px-3 py-1 rounded-full mr-2.5 shadow-sm">
+                            <Ionicons name="car-sport" size={13} color="#E6192E" style={{ marginRight: 4 }} />
+                            <Text className="text-xs font-sans font-extrabold text-[#E6192E]">
+                              {pkg.items.length} {pkg.items.length === 1 ? 'auto' : 'autos'}
+                            </Text>
+                          </View>
+
+                          <Text className="text-xs font-sans text-[#A7A7A7]" numberOfLines={1}>
+                            por <Text className="text-[#F9F9F9] font-bold">{pkg.author_name || 'Conductor'}</Text>
                           </Text>
                         </View>
 
-                        <View className="flex-row items-center space-x-2">
-                          {/* Botón de Like / Popularidad */}
-                          <TouchableOpacity
-                            onPress={(e) => {
-                              e.stopPropagation();
-                              handleToggleLike(pkg);
-                            }}
-                            className={`flex-row items-center space-x-1.5 px-3 py-1.5 rounded-xl border ${
-                              pkg.user_has_liked
-                                ? 'bg-[#C1121F]/20 border-[#C1121F]'
-                                : 'bg-[#0A0A0A] border-[#262626]'
-                            }`}
-                          >
-                            <Ionicons
-                              name={pkg.user_has_liked ? 'heart' : 'heart-outline'}
-                              size={16}
-                              color={pkg.user_has_liked ? '#C1121F' : '#A7A7A7'}
-                            />
-                            <Text
-                              className={`text-xs font-sans font-bold ${
-                                pkg.user_has_liked ? 'text-[#C1121F]' : 'text-[#A7A7A7]'
-                              }`}
-                            >
-                              {pkg.likes_count}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
+                        {/* Botón de Like */}
+                        <TouchableOpacity accessibilityRole="button"
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            handleToggleLike(pkg);
+                          }}
+                          className="flex-row items-center space-x-1.5 bg-[#1F1F1F] border border-[#333333] px-3 py-1.5 rounded-full shadow-sm"
+                        >
+                          <Ionicons
+                            name={pkg.user_has_liked ? 'heart' : 'heart-outline'}
+                            size={16}
+                            color={pkg.user_has_liked ? '#E6192E' : '#A7A7A7'}
+                          />
+                          <Text className="text-xs font-sans font-extrabold text-[#F9F9F9]">
+                            {pkg.likes_count}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
 
-                      {/* Descripción si existe */}
+                      {/* TÍTULO Y DESCRIPCIÓN DEL PAQUETE */}
+                      <TouchableOpacity accessibilityRole="button" onPress={() => setSelectedPackageForDetail(pkg)}><Text className="text-lg font-extrabold font-sans text-[#F9F9F9] tracking-tight mb-1">
+                        {pkg.title}
+                      </Text></TouchableOpacity>
                       {pkg.description ? (
-                        <Text
-                          className="text-xs font-sans text-[#A7A7A7] mb-3 leading-relaxed"
-                          numberOfLines={2}
-                        >
+                        <Text className="text-xs font-sans text-[#A7A7A7] leading-relaxed mb-3" numberOfLines={2}>
                           {pkg.description}
                         </Text>
                       ) : null}
 
-                      {/* Lista de vehículos del paquete */}
-                      <Text className="text-[11px] font-sans text-[#646464] font-bold uppercase mb-2">
-                        VEHÍCULOS EN ESTE PAQUETE ({pkg.items.length}):
-                      </Text>
-                      <View className="flex-row flex-wrap gap-1.5 mb-2">
-                        {pkg.items.map((item, idx) => (
-                          <View
-                            key={idx}
-                            className="bg-[#0A0A0A] border border-[#262626] px-2.5 py-1 rounded-xl flex-row items-center space-x-1 mr-1 mb-1"
-                          >
-                            <Ionicons name="car" size={12} color="#C1121F" style={{ marginRight: 3 }} />
-                            <Text className="text-xs font-sans text-[#F9F9F9] font-medium">
-                              {toTitleCase(item.brand)} {item.model}
-                            </Text>
-                          </View>
-                        ))}
+                      {/* TIRA HORIZONTAL DE RECUADROS GIGANTES DE AUTOS (DESLIZABLE LIBREMENTE) */}
+                      <View className="relative my-1">
+                        <ScrollView
+                          horizontal
+                          nestedScrollEnabled
+                          showsHorizontalScrollIndicator={false}
+                          className="flex-row py-1 pr-8"
+                        >
+                          {pkg.items.map((car, cIdx) => {
+                            const bodyInfo = getVehicleBodyTypeInfo({
+                              model: car.model,
+                              vehicle_type: (car as any).body || (car as any).vehicle_type || '',
+                            });
+
+                            const carImageUrl = packageCarImages[`${car.brand.trim().toUpperCase()}::${car.model.trim().toUpperCase()}`] || (car as any).image_url;
+
+                            return (
+                              <View
+                                key={`${car.brand}-${car.model}-${cIdx}`}
+                                className="bg-[#0D0D0D] border border-[#222222] w-40 h-40 rounded-2xl p-3.5 justify-between mr-3 shadow-xl relative overflow-hidden"
+                              >
+                                {/* Foto del auto o Silueta de Carrocería Semitransparente */}
+                                {carImageUrl ? (
+                                  <>
+                                    <Image
+                                      source={{ uri: carImageUrl }}
+                                      style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.8 }}
+                                      resizeMode="cover"
+                                    />
+                                    {/* Sombra de degradado en la base para reemplazar el recuadro negro rígido */}
+                                    <LinearGradient
+                                      colors={['transparent', 'rgba(0,0,0,0.75)', '#050505']}
+                                      style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 80, zIndex: 5 }}
+                                    />
+                                  </>
+                                ) : (
+                                  <View
+                                    pointerEvents="none"
+                                    className="absolute inset-0 items-center justify-center z-0"
+                                    style={{ opacity: 0.14, marginTop: -6 }}
+                                  >
+                                    {bodyInfo.iconFamily === 'MaterialCommunityIcons' ? (
+                                      <MaterialCommunityIcons
+                                        name={bodyInfo.iconName as any}
+                                        size={130}
+                                        color="#E6192E"
+                                      />
+                                    ) : (
+                                      <Ionicons
+                                        name={bodyInfo.iconName as any}
+                                        size={130}
+                                        color="#E6192E"
+                                      />
+                                    )}
+                                  </View>
+                                )}
+
+                                {/* Fila Superior: Marca en texto blanco limpio con sombra + Año en badge sutil */}
+                                <View className="flex-row items-center justify-between z-10">
+                                  <Text className="text-xs font-sans font-extrabold text-[#F9F9F9] tracking-wide flex-1 pr-1 shadow-md drop-shadow-md" numberOfLines={1}>
+                                    {toTitleCase(car.brand)}
+                                  </Text>
+
+                                  {car.year ? (
+                                    <View className="bg-black/60 border border-white/20 px-2 py-0.5 rounded-md shrink-0 backdrop-blur-md">
+                                      <Text className="text-[10px] font-sans font-bold text-[#E0E0E0]">
+                                        {car.year}
+                                      </Text>
+                                    </View>
+                                  ) : null}
+                                </View>
+
+                                {/* Fila Inferior: Nombre del Modelo y Tipo de Carrocería con flotado limpio sobre la foto */}
+                                <View className="z-10 pt-1 pb-0">
+                                  <Text className="text-base font-extrabold font-sans text-[#FFFFFF] tracking-tight drop-shadow-lg" numberOfLines={1}>
+                                    {car.model}
+                                  </Text>
+                                  <Text className="text-[11px] font-sans text-[#E0E0E0] font-semibold mt-0.5 drop-shadow-md" numberOfLines={1}>
+                                    {bodyInfo.label}
+                                  </Text>
+                                </View>
+                              </View>
+                            );
+                          })}
+                        </ScrollView>
+
+                        {/* Indicador de Flecha Roja Prominente para Deslizar */}
+                        <View className="absolute right-0 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-[#E6192E] items-center justify-center pointer-events-none shadow-xl border border-white/20">
+                          <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
+                        </View>
                       </View>
 
                       {/* Footer con indicación de expandir o botones de edición si es dueño */}
                       <View className="flex-row justify-between items-center pt-2 border-t border-[#262626] mt-1">
                         {isOwner ? (
                           <View className="flex-row items-center space-x-3">
-                            <TouchableOpacity
+                            <TouchableOpacity accessibilityRole="button"
                               onPress={(e) => {
                                 e.stopPropagation();
-                                handleOpenEditModal(pkg);
+                                handleEditPackage(pkg);
                               }}
                               className="bg-[#262626] px-3.5 py-1.5 rounded-lg flex-row items-center space-x-1.5 mr-2"
                             >
@@ -423,7 +551,7 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
                               <Text className="text-[11px] font-sans text-white font-bold">Editar</Text>
                             </TouchableOpacity>
 
-                            <TouchableOpacity
+                            <TouchableOpacity accessibilityRole="button"
                               onPress={(e) => {
                                 e.stopPropagation();
                                 handleDeletePackage(pkg);
@@ -443,7 +571,7 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
                           <Ionicons name="chevron-forward" size={14} color="#C1121F" />
                         </View>
                       </View>
-                    </TouchableOpacity>
+                    </View>
                   );
                 })}
               </ScrollView>
@@ -458,7 +586,7 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
           authorName={authorName}
           editingPackage={editingPackage}
           onClose={() => setCreateModalVisible(false)}
-          onPackageCreated={fetchPackages}
+          onPackageCreated={loadPackages}
         />
 
         {/* Modal de Detalle Expandido del Paquete */}
@@ -469,8 +597,14 @@ export const PackagesExplorerModal: React.FC<PackagesExplorerModalProps> = ({
           onClose={() => setSelectedPackageForDetail(null)}
           onSelectVehicle={handleSelectVehicleItem}
           onToggleLike={handleToggleLike}
-          onEditPackage={handleOpenEditModal}
+          onEditPackage={handleEditPackage}
           onDeletePackage={handleDeletePackage}
+        />
+
+        {/* Ventana Emergente Personalizada OpiCar */}
+        <OpiCarAlertModal
+          {...alertConfig}
+          onClose={() => setAlertConfig((prev) => ({ ...prev, visible: false }))}
         />
       </View>
     </Modal>

@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-10-30T02:17:21.153Z",
+  "database": "opicar_rehearsal_c90a8fad0ead59c7",
+  "localOnly": true,
+  "checks": {
+    "models": 3987,
+    "history": 10,
+    "reviews": 5,
+    "profiles": 2,
+    "vehicles": 82034,
+    "summaries": 231,
+    "catalog_readable": true,
+    "admin_update_blocked": true,
+    "summary_writes_blocked": true
+  },
+  "temporaryDatabaseRemoved": true
+}

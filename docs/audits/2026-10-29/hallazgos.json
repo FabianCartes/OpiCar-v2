@@ -1,0 +1,902 @@
+{
+  "date": "2026-10-29",
+  "timezone": "America/Santiago",
+  "baseCommit": "e32ce45",
+  "scope": "current working tree",
+  "status": "corregido_local_y_remoto_con_pendientes_externos",
+  "counts": {
+    "P0": 1,
+    "P1": 11,
+    "P2": 14,
+    "P3": 1
+  },
+  "findings": [
+    {
+      "id": "AUD-01",
+      "p": "P0",
+      "type": "Seguridad",
+      "validation": "Confirmado en el SQL; explotación remota no realizada",
+      "title": "El propietario de un perfil puede asignarse permisos de administrador",
+      "loc": [
+        [
+          "supabase/schema.sql",
+          62
+        ],
+        [
+          "supabase/schema.sql",
+          74
+        ],
+        [
+          "supabase/schema.sql",
+          129
+        ]
+      ],
+      "problem": "is_admin está en profiles y las políticas de INSERT/UPDATE solo verifican el id del propietario. No se versiona ninguna restricción de columnas ni trigger que impida cambiar is_admin.",
+      "impact": "Con los grants habituales de Supabase, un usuario puede promover su propio perfil y acceder a las operaciones de moderación que confían en esa columna.",
+      "reproduce": "En una base de staging creada con este SQL, autenticar un usuario normal e intentar actualizar únicamente su propio is_admin a true. No se ejecutó esta escritura en el backend real.",
+      "action": "Proteger los roles en una tabla administrada por el servidor o restringir las columnas editables y validar el rol en una operación privilegiada.",
+      "acceptance": "Un usuario normal no puede insertar ni actualizar is_admin; las pruebas RLS cubren anónimo, propietario, otro usuario y administrador.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Permisos de columnas protegen is_admin; intentos rechazados en integración local y remota."
+      }
+    },
+    {
+      "id": "AUD-02",
+      "p": "P1",
+      "type": "Seguridad",
+      "validation": "Confirmado en código, configuración y export Android/web con marcador ficticio; sin revelar valores reales",
+      "title": "La clave de Gemini se configura como pública y se usa desde el cliente",
+      "loc": [
+        [
+          "apps/mobile/src/services/geminiService.ts",
+          4
+        ],
+        [
+          "apps/mobile/src/services/geminiService.ts",
+          87
+        ]
+      ],
+      "problem": "La app referencia EXPO_PUBLIC_GEMINI_API_KEY y llama directamente a generateContent. Se verificó que la variable está configurada con un valor no vacío, sin imprimirlo.",
+      "impact": "La credencial queda incorporada al bundle distribuido. Terceros podrían extraerla y consumir su cuota si las restricciones externas de la clave no lo impiden.",
+      "reproduce": "Inspeccionar la referencia estática EXPO_PUBLIC y el fetch. Expo documenta que estas variables son visibles en texto en la aplicación compilada. El export con AUDIT_PUBLIC_KEY_MARKER confirmó su presencia tanto en el JavaScript web como en el HBC Android; véase evidence/bundle-check.json.",
+      "action": "Mover las llamadas a una Edge Function con secreto de servidor, validación de acceso y límites de uso; revisar y rotar la clave expuesta.",
+      "acceptance": "Los bundles no contienen una clave de Gemini utilizable y la generación solo funciona mediante el servidor protegido.",
+      "remediation": {
+        "status": "parcial_con_pendiente_externo",
+        "notes": "Clave eliminada de la app y de variables públicas; Edge Function con generación desactivada. Pendiente rotar la clave previamente expuesta."
+      }
+    },
+    {
+      "id": "AUD-03",
+      "p": "P1",
+      "type": "Seguridad",
+      "validation": "Confirmado en SQL; grants desplegados no verificados",
+      "title": "La política de resúmenes IA permite escrituras sin limitar el rol",
+      "loc": [
+        [
+          "supabase/schema.sql",
+          249
+        ],
+        [
+          "supabase/schema.sql",
+          254
+        ]
+      ],
+      "problem": "La política llamada 'Usuarios autenticados pueden guardar resúmenes IA' usa FOR ALL USING (true), sin TO authenticated ni comprobación de identidad. El nombre de una política no restringe su alcance.",
+      "impact": "Todo rol con grants de escritura sobre la tabla pasa esa política; con los grants habituales, incluso un visitante podría insertar, alterar o eliminar resúmenes públicos.",
+      "reproduce": "En staging, comprobar INSERT/UPDATE/DELETE con los roles anon y authenticated. En esta auditoría solo se inspeccionó la definición.",
+      "action": "Conservar lectura pública y reservar las escrituras al backend que genera el resumen; validar también el esquema de pros, cons y verdict.",
+      "acceptance": "La matriz RLS rechaza escrituras de anónimos y usuarios normales y permite únicamente el flujo de servidor.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Resúmenes de sólo lectura para clientes; escrituras reservadas a service_role. Verificado en local y remoto."
+      }
+    },
+    {
+      "id": "AUD-04",
+      "p": "P1",
+      "type": "Base de datos",
+      "validation": "Ausencias verificadas en los archivos SQL del repositorio",
+      "title": "El esquema versionado no permite reconstruir el backend que usa la app",
+      "loc": [
+        [
+          "supabase/schema.sql",
+          4
+        ],
+        [
+          "apps/mobile/src/services/favoriteService.ts",
+          26
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          48
+        ],
+        [
+          "apps/mobile/src/screens/ProfileScreen.tsx",
+          173
+        ],
+        [
+          "vehicle_images_commons.py",
+          10
+        ]
+      ],
+      "problem": "Faltan las definiciones de user_favorites, vehicle_packages, package_likes, increment_package_likes, image_review_queue, las columnas image_url/image_credit y la creación/políticas del bucket avatars. El script de imágenes referencia además un SQL inexistente.",
+      "impact": "Un entorno nuevo creado con los SQL disponibles no reproduce catálogo con imágenes, favoritos, paquetes ni avatar. Tampoco se pueden auditar sus permisos reales desde Git.",
+      "reproduce": "Comparar las tablas, columnas, RPC y buckets referenciados en código con los dos archivos de supabase/. No se afirma que falten en la instancia remota.",
+      "action": "Exportar y revisar el esquema real; crear migraciones completas, ordenadas y comprobables, incluyendo Storage y RLS.",
+      "acceptance": "Una instancia vacía aplica las migraciones y soporta los contratos usados por la aplicación sin pasos SQL manuales no documentados.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Diez migraciones completas; entorno local reconstruido y esquema remoto actualizado tras respaldo y ensayo. Huellas de datos originales conservadas."
+      }
+    },
+    {
+      "id": "AUD-05",
+      "p": "P1",
+      "type": "Compilación y tipos",
+      "validation": "Reproducido con TypeScript",
+      "title": "Typecheck falla con 12 errores",
+      "loc": [
+        [
+          "apps/mobile/src/components/CreatePackageModal.tsx",
+          17
+        ],
+        [
+          "apps/mobile/src/components/CreatePackageModal.tsx",
+          186
+        ],
+        [
+          "apps/mobile/src/components/PackagesExplorerModal.tsx",
+          97
+        ],
+        [
+          "apps/mobile/src/components/PackagesExplorerModal.tsx",
+          559
+        ],
+        [
+          "apps/mobile/src/components/ReviewFormModal.tsx",
+          256
+        ]
+      ],
+      "problem": "Hay un tipo importado desde un módulo que no lo exporta, incompatibilidad con null, llamadas a getPackages inexistente, estados community/public inconsistentes, un handler inexistente y props de alerta incompatibles.",
+      "impact": "El estado actual no supera la comprobación estricta. Parte de los errores también implica fallos funcionales si se ejecutan esas rutas.",
+      "reproduce": "npm run typecheck --workspace mobile. Salida íntegra en evidence/typecheck.txt. PackagesExplorerModal es principalmente un fallback del perfil: no se presenta su fallo como si fuera el flujo principal de PackagesScreen.",
+      "action": "Unificar contratos y corregir las referencias; retirar o mantener correctamente el componente de exploración duplicado.",
+      "acceptance": "Typecheck termina con código 0 sin ocultar los errores con any, ts-ignore o exclusiones de archivos.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "TypeScript pasa sin errores."
+      }
+    },
+    {
+      "id": "AUD-06",
+      "p": "P1",
+      "type": "Catálogo",
+      "validation": "Reproducido con el servicio real y datos aislados",
+      "title": "El catálogo agrupa y pagina una fracción truncada de las variantes",
+      "loc": [
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          221
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          304
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          424
+        ]
+      ],
+      "problem": "Se descargan como máximo 2.000 filas para la primera página habitual o una búsqueda, y hasta 6.000 en otros casos. Después se agrupan, se cachean y se sirven las páginas de modelos únicamente sobre ese subconjunto.",
+      "impact": "Desaparecen modelos, años y variantes; hasMore y totalModels pueden indicar que no hay más resultados cuando todavía existen. Los filtros en memoria de transmisión/tracción agravan el recorte.",
+      "reproduce": "Prueba AUD-06: un catálogo sintético con 2.001 modelos devuelve totalModels=2.000. El registro en caché conserva el subconjunto.",
+      "action": "Agrupar, filtrar y paginar modelos en PostgreSQL/RPC o una tabla de modelos normalizada; calcular un total real y usar un orden estable.",
+      "acceptance": "Los modelos posteriores a la fila 2.000/6.000 son accesibles y los totales/rangos coinciden con una consulta completa.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Agrupación, conteo y paginación en PostgreSQL sobre 81.611 variantes y 3.984 modelos SII; prueba adicional con 2.105 modelos."
+      }
+    },
+    {
+      "id": "AUD-07",
+      "p": "P2",
+      "type": "Catálogo",
+      "validation": "Reproducido en el contrato del servicio",
+      "title": "El parámetro year es aceptado pero no se aplica",
+      "loc": [
+        [
+          "apps/mobile/src/types/vehicle.ts",
+          105
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          172
+        ]
+      ],
+      "problem": "VehicleFilterParams declara year pero getGroupedVehicles no lo extrae, no lo añade al SQL y tampoco lo incluye en la clave de caché.",
+      "impact": "Un consumidor del servicio obtiene años distintos al solicitado. La interfaz actual de filtros no expone este parámetro, por lo que el defecto es del contrato, no de un selector de año ya visible.",
+      "reproduce": "Prueba AUD-07: solicitar 2025 con una fila 2020 y otra 2025 devuelve los dos modelos.",
+      "action": "Aplicar el año antes de paginar y añadirlo a la clave de caché, o retirar el parámetro si no forma parte del contrato soportado.",
+      "acceptance": "La llamada con year solo retorna variantes del año solicitado y no reutiliza una caché de otro año.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Filtro year aplicado y comprobado con resultados positivos y negativos."
+      }
+    },
+    {
+      "id": "AUD-08",
+      "p": "P2",
+      "type": "Identidad de modelos",
+      "validation": "Reproducido con el servicio y el mapeo reales",
+      "title": "Un nombre comercial transformado puede dejar la ficha sin variantes",
+      "loc": [
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          374
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          630
+        ],
+        [
+          "apps/mobile/src/utils/vehicleHelpers.ts",
+          212
+        ]
+      ],
+      "problem": "El catálogo transforma GT3 de Porsche en '911 GT3', pero getModelVariants consulta model ILIKE '%911 GT3%' contra el modelo original 'GT3'. El nombre de presentación se usa como identidad de búsqueda.",
+      "impact": "La ficha puede perder sus selectores de años/versiones y las reseñas de otras variantes. Otros mapeos tienen el mismo riesgo.",
+      "reproduce": "Prueba AUD-08: agrupar una variante PORSCHE/GT3 y abrir su nombre comercial devuelve cero variantes.",
+      "action": "Conservar un id de modelo estable y los nombres originales de origen, separados de la etiqueta comercial.",
+      "acceptance": "Todos los nombres transformados abren el conjunto correcto de variantes y reseñas sin depender de coincidencias por substring.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Consulta de variantes por model_id estable, independiente del nombre visible; búsquedas por nombre son exactas y nunca sustituyen otro modelo."
+      }
+    },
+    {
+      "id": "AUD-09",
+      "p": "P1",
+      "type": "Persistencia de paquetes",
+      "validation": "Reproducido en crear, editar y eliminar",
+      "title": "Las operaciones de paquetes anuncian éxito cuando Supabase las rechaza",
+      "loc": [
+        [
+          "apps/mobile/src/services/packageService.ts",
+          224
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          253
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          329
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          362
+        ],
+        [
+          "apps/mobile/src/components/CreatePackageModal.tsx",
+          294
+        ]
+      ],
+      "problem": "createPackage ignora error del insert; updatePackage y deletePackage no comprueban la respuesta. try/catch no captura los errores que Supabase devuelve como {data,error}. Se guarda una copia local y se informa éxito sin una cola durable de sincronización.",
+      "impact": "El usuario cree que publicó, editó o borró un paquete que sigue distinto en el servidor. El siguiente listado remoto puede hacer desaparecer el cambio.",
+      "reproduce": "Tres pruebas AUD-09 inyectan rechazos de permisos. Crear devuelve error=null; editar y eliminar devuelven éxito.",
+      "action": "Validar error y filas afectadas; distinguir guardado pendiente de publicado y, si se admite trabajo offline, implementar una cola durable con reintentos y reconciliación.",
+      "acceptance": "Un rechazo remoto nunca se presenta como publicación confirmada y una operación pendiente se sincroniza o informa su fallo explícitamente.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Crear, editar y borrar confirman respuesta y filas afectadas del servidor; rechazos comprobados."
+      }
+    },
+    {
+      "id": "AUD-10",
+      "p": "P2",
+      "type": "Aislamiento local",
+      "validation": "Reproducido en el servicio; sin fuga remota demostrada",
+      "title": "La caché local de paquetes privados se comparte entre usuarios",
+      "loc": [
+        [
+          "apps/mobile/src/services/packageService.ts",
+          37
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          83
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          244
+        ],
+        [
+          "apps/mobile/src/screens/PackagesScreen.tsx",
+          324
+        ]
+      ],
+      "problem": "Todos los paquetes se guardan bajo @opicar_custom_packages_v1, sin namespace por usuario. Cuando no llegan filas remotas, getPublicPackages devuelve esa lista sin filtrar paquetes privados de otra sesión.",
+      "impact": "El servicio entrega a una sesión los datos privados cacheados por otra en el mismo dispositivo. PackagesScreen sí filtra sus vistas por visibilidad/propietario; no se confirmó que su UI actual muestre el paquete ajeno.",
+      "reproduce": "Prueba AUD-10: una caché privada de Alice y una consulta de Bob sin filas remotas devuelven el paquete de Alice.",
+      "action": "Separar caché pública y cachés privadas por usuario y limpiar/reconciliar al cerrar sesión.",
+      "acceptance": "El servicio para Bob o un invitado nunca devuelve paquetes privados locales de Alice.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Eliminada la caché compartida de paquetes; permisos RLS y filtro de visibilidad comprobados con dos cuentas."
+      }
+    },
+    {
+      "id": "AUD-11",
+      "p": "P2",
+      "type": "Likes de paquetes",
+      "validation": "Reproducido con una sesión en un dispositivo nuevo",
+      "title": "El toggle de likes usa el estado local en lugar del estado leído del servidor",
+      "loc": [
+        [
+          "apps/mobile/src/services/packageService.ts",
+          150
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          272
+        ],
+        [
+          "apps/mobile/src/services/packageService.ts",
+          303
+        ]
+      ],
+      "problem": "El listado obtiene user_has_liked del servidor, pero toggleLikePackage decide agregar/quitar únicamente desde AsyncStorage. Tampoco se comprueban los errores de insert/delete/RPC.",
+      "impact": "En un dispositivo sin caché, intentar quitar un like existente intenta añadirlo. La UI y el servidor pueden divergir; la semántica del contador también depende de objetos SQL no versionados.",
+      "reproduce": "Prueba AUD-11: el servidor dice liked=true y el dispositivo no tiene likes locales; toggle devuelve liked=true cuando debería quitarlo.",
+      "action": "Usar una operación atómica e idempotente en servidor, devolver estado y contador autoritativos y reconciliar la caché.",
+      "acceptance": "Añadir/quitar likes produce el mismo resultado en varios dispositivos, incluso con caché vacía y peticiones repetidas.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Operaciones atómicas de likes con estado real del servidor; contadores protegidos y comprobados."
+      }
+    },
+    {
+      "id": "AUD-12",
+      "p": "P1",
+      "type": "Favoritos",
+      "validation": "Reproducido con un rechazo remoto",
+      "title": "Un favorito aceptado localmente se pierde al refrescar",
+      "loc": [
+        [
+          "apps/mobile/src/services/favoriteService.ts",
+          30
+        ],
+        [
+          "apps/mobile/src/services/favoriteService.ts",
+          85
+        ],
+        [
+          "apps/mobile/src/services/favoriteService.ts",
+          96
+        ]
+      ],
+      "problem": "toggleFavorite confirma al instante y descarta los errores de sincronización. getFavoriteKeys sobrescribe después la caché con la respuesta remota, aunque esté vacía; no hay operaciones pendientes para preservar el cambio.",
+      "impact": "Los favoritos desaparecen o reaparecen sin aviso y no se garantiza su recuperación al volver la conexión.",
+      "reproduce": "Prueba AUD-12: agregar devuelve isFavorite=true; el insert es rechazado; la siguiente lectura vacía borra el favorito.",
+      "action": "Propagar el error o conservar una operación pendiente durable y reconciliarla antes de reemplazar la caché.",
+      "acceptance": "Una aceptación local nunca se pierde silenciosamente; la UI muestra el estado pendiente o el fallo y la recuperación es comprobable.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Favoritos confirmados por RPC; fallos propagados y revertidos en UI."
+      }
+    },
+    {
+      "id": "AUD-13",
+      "p": "P1",
+      "type": "Reseñas",
+      "validation": "Confirmado por contratos de componentes y TypeScript",
+      "title": "La confirmación de borrado y las validaciones de reseña no se muestran",
+      "loc": [
+        [
+          "apps/mobile/src/components/ReviewFormModal.tsx",
+          64
+        ],
+        [
+          "apps/mobile/src/components/ReviewFormModal.tsx",
+          88
+        ],
+        [
+          "apps/mobile/src/components/ReviewFormModal.tsx",
+          255
+        ],
+        [
+          "apps/mobile/src/components/OpiCarAlertModal.tsx",
+          24
+        ]
+      ],
+      "problem": "ReviewFormModal pasa config={alertConfig}, pero OpiCarAlertModal espera las propiedades visible/title/message directamente. visible queda undefined y el componente devuelve null.",
+      "impact": "La alerta de comentario vacío y la confirmación para eliminar la reseña quedan invisibles. El callback de borrado solo se ejecuta dentro de esa confirmación, de modo que la acción no se completa.",
+      "reproduce": "Abrir la edición de una reseña y pulsar eliminar, o enviar un comentario vacío. Trazado estático confirmado por TS2322; el flujo autenticado no pudo probarse en un backend activo.",
+      "action": "Alinear las props de la alerta con los demás consumidores y verificar el flujo completo de validación y borrado.",
+      "acceptance": "Se ven ambas alertas; cancelar conserva la reseña y confirmar ejecuta y valida el borrado.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Modal recibe propiedades correctas; publicación, edición y confirmación de borrado comprobadas en navegador."
+      }
+    },
+    {
+      "id": "AUD-14",
+      "p": "P2",
+      "type": "Caché IA",
+      "validation": "Reproducido con el servicio real",
+      "title": "Editar reseñas no invalida el resumen de IA",
+      "loc": [
+        [
+          "apps/mobile/src/services/geminiService.ts",
+          35
+        ],
+        [
+          "apps/mobile/src/screens/VehicleDetailScreen.tsx",
+          308
+        ]
+      ],
+      "problem": "La validez de un resumen se decide únicamente por reviews.length. Editar texto o puntuación conserva el mismo número de reseñas y reutiliza el resumen anterior.",
+      "impact": "La síntesis puede seguir reflejando opiniones que ya cambiaron; también falla una sustitución de reseñas con igual cantidad total.",
+      "reproduce": "Prueba AUD-14: una reseña editada sigue devolviendo OLD_REVIEW_VERDICT de la caché con count=1.",
+      "action": "Invalidar por una revisión/hash del contenido o por la última modificación del conjunto, preferentemente en un job de servidor.",
+      "acceptance": "Cambiar texto o calificación termina actualizando el resumen y su referencia de origen sin depender de aumentar el contador.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Huella del contenido y trigger de invalidación de resúmenes al modificar reseñas."
+      }
+    },
+    {
+      "id": "AUD-15",
+      "p": "P2",
+      "type": "Calidad de información",
+      "validation": "Reproducido con un vehículo eléctrico sin cilindrada",
+      "title": "El respaldo de IA inventa datos y se presenta como resumen inteligente",
+      "loc": [
+        [
+          "apps/mobile/src/services/geminiService.ts",
+          169
+        ],
+        [
+          "apps/mobile/src/components/AiSummaryCard.tsx",
+          27
+        ]
+      ],
+      "problem": "El fallback introduce 1600 cc y transmisión Manual cuando los campos faltan, y califica como confiable o destacado sin analizar reseñas. El tipo de resumen no registra si provino de Gemini, de una plantilla o de especificaciones.",
+      "impact": "Se muestran afirmaciones técnicas falsas o sin sustento bajo la etiqueta IA OPICAR, incluso para un eléctrico sin cilindrada.",
+      "reproduce": "Prueba AUD-15: crear el fallback de un eléctrico con engine_cc=null produce un pro de 1600 cc.",
+      "action": "No rellenar especificaciones desconocidas con valores plausibles; identificar la fuente y mostrar indisponibilidad o datos verificables cuando no hay síntesis.",
+      "acceptance": "Nunca aparecen especificaciones inventadas y la UI distingue síntesis de opiniones, información técnica y estado sin datos.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Respaldo identificado como ficha SII, sin cilindrada, transmisión o fiabilidad inventadas; datos de paquetes también corregidos. Se retiraron también los años y especificaciones ficticios de tarjetas de paquetes."
+      }
+    },
+    {
+      "id": "AUD-16",
+      "p": "P2",
+      "type": "Escalabilidad e integridad",
+      "validation": "Confirmado en consultas; umbral desplegado no verificado",
+      "title": "Rankings, reseñas, variantes y créditos usan consultas sin paginar",
+      "loc": [
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          351
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          449
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          626
+        ],
+        [
+          "apps/mobile/src/services/reviewService.ts",
+          31
+        ],
+        [
+          "apps/mobile/src/components/PhotoCreditsModal.tsx",
+          46
+        ]
+      ],
+      "problem": "Varias consultas asumen que select devuelve todo. Supabase aplica un máximo configurable de filas, normalmente 1.000. Dividir IDs en lotes en reviewService no pagina las filas de reseñas de cada lote.",
+      "impact": "Al crecer los datos, medias, votos, rankings, reseñas, años/versiones y atribuciones pueden quedar incompletos. Traer reseñas globales al cliente también encarece cada búsqueda.",
+      "reproduce": "Configurar un máximo de respuesta N y más de N filas válidas. Comparar el resultado de estas consultas con el total real. No se pudo medir el máximo ni el total de la instancia real.",
+      "action": "Hacer agregaciones en servidor y paginación explícita para listados; solicitar exclusivamente las columnas y el alcance necesarios.",
+      "acceptance": "Los totales y listados siguen siendo correctos con volúmenes superiores al máximo de respuesta configurado.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Paginación de variantes, reseñas, likes, favoritos y créditos; rankings y agregados consultados en servidor."
+      }
+    },
+    {
+      "id": "AUD-17",
+      "p": "P1",
+      "type": "Herramientas de calidad",
+      "validation": "Reproducido con los comandos declarados",
+      "title": "Los comandos de lint y build de la raíz están rotos",
+      "loc": [
+        [
+          "package.json",
+          9
+        ],
+        [
+          "turbo.json",
+          3
+        ],
+        [
+          "apps/mobile/package.json",
+          46
+        ]
+      ],
+      "problem": "Turborepo falla por falta de packageManager/devEngines.packageManager. Al omitir esa comprobación, falla porque turbo.json usa pipeline en vez de tasks. El workspace móvil tampoco declara scripts lint ni build.",
+      "impact": "No hay una entrada funcional para validar estilo o producir un build mediante los comandos oficiales del repositorio.",
+      "reproduce": "npm run lint y npm run build fallan. npx --no-install turbo run build --dangerously-disable-package-manager-check confirma el segundo bloqueo sin editar configuración.",
+      "action": "Actualizar la configuración de Turbo y definir scripts reales de lint, typecheck y export/build adecuados a Expo.",
+      "acceptance": "Los comandos documentados ejecutan comprobaciones y generación reales, fallan ante defectos y no terminan con un no-op.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Scripts de raíz corregidos; lint y exportaciones web/Android funcionan, sin Turbo para una sola app."
+      }
+    },
+    {
+      "id": "AUD-18",
+      "p": "P1",
+      "type": "Seguridad y privacidad",
+      "validation": "Confirmado en código",
+      "title": "Los logs de autenticación incluyen el código OTP y el correo",
+      "loc": [
+        [
+          "apps/mobile/src/contexts/AuthContext.tsx",
+          244
+        ],
+        [
+          "apps/mobile/src/contexts/AuthContext.tsx",
+          294
+        ],
+        [
+          "apps/mobile/src/contexts/AuthContext.tsx",
+          340
+        ]
+      ],
+      "problem": "verifyOtp imprime cleanEmail y cleanToken. También hay logs de registro/login con identificadores personales, sin guardia de desarrollo ni política de redacción.",
+      "impact": "Durante la validez del código, acceso a los logs puede exponer un secreto de autenticación. Cualquier recolección futura de consola ampliaría esa exposición.",
+      "reproduce": "Inspeccionar el log de verifyOtp. No se generó ni se registró un OTP real durante la auditoría.",
+      "action": "Eliminar tokens de los logs y redactar los identificadores; limitar diagnósticos de autenticación al entorno de desarrollo.",
+      "acceptance": "Ningún código, token o correo íntegro aparece en logs de producción, incluidos los caminos de error.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Eliminados logs de correo, OTP y resultados de autenticación."
+      }
+    },
+    {
+      "id": "AUD-19",
+      "p": "P2",
+      "type": "Integridad y abuso",
+      "validation": "Confirmado en el modelo SQL",
+      "title": "La regla de una reseña por usuario y modelo no está impuesta en la base",
+      "loc": [
+        [
+          "apps/mobile/src/screens/VehicleDetailScreen.tsx",
+          257
+        ],
+        [
+          "supabase/schema.sql",
+          103
+        ],
+        [
+          "apps/mobile/src/services/reviewService.ts",
+          300
+        ]
+      ],
+      "problem": "La UI detecta una reseña existente entre los datos cargados, pero reviews no tiene una identidad de modelo ni una restricción equivalente de unicidad. El escritor de una reseña también conserva UPDATE sobre likes_count.",
+      "impact": "Peticiones concurrentes o directas pueden duplicar reseñas y manipular el contador de una reseña propia, afectando rankings y moderación.",
+      "reproduce": "En staging, enviar dos inserciones simultáneas del mismo usuario/modelo y un update de likes_count propio. No se realizaron estas escrituras en producción.",
+      "action": "Definir una entidad estable de modelo y una restricción transaccional de unicidad; proteger contadores calculados con permisos de columnas y operaciones de servidor.",
+      "acceptance": "La concurrencia no crea duplicados y el usuario no puede editar un contador que debe derivarse de review_likes.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Restricción única usuario/modelo y protección de contadores comprobadas en local y remoto, incluso entre variantes distintas."
+      }
+    },
+    {
+      "id": "AUD-20",
+      "p": "P2",
+      "type": "Manejo de errores",
+      "validation": "Confirmado en servicios y en la implementación web instalada",
+      "title": "Los fallos se confunden con listas vacías y algunas alertas son inoperantes en web",
+      "loc": [
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          305
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          435
+        ],
+        [
+          "apps/mobile/src/services/reviewService.ts",
+          58
+        ],
+        [
+          "apps/mobile/src/components/AdminReportsModal.tsx",
+          69
+        ],
+        [
+          "apps/mobile/src/screens/VehicleDetailScreen.tsx",
+          337
+        ]
+      ],
+      "problem": "Se devuelven []/0/hasMore=false ante errores sin un estado de error para la UI. Se usa además Alert.alert para errores y confirmaciones; en react-native-web instalado, Alert.alert es una función vacía.",
+      "impact": "Una caída del backend se presenta como ausencia de vehículos/reseñas. En web, la confirmación de moderación no ejecuta sus callbacks y varios errores no se ven.",
+      "reproduce": "Rechazar una consulta y seguir el valor hasta el estado vacío. Para web, comprobar node_modules/react-native-web/dist/exports/Alert/index.js y la confirmación del modal administrativo.",
+      "action": "Devolver resultados tipados con error y estado recuperable; usar un diálogo compatible con todas las plataformas y ofrecer reintento.",
+      "acceptance": "Se distinguen sin resultados y fallo de red, y las acciones de confirmación/error funcionan en web y Android.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Servicios propagan fallos; catálogo ofrece error y reintento; confirmaciones compartidas funcionan en web y móvil."
+      }
+    },
+    {
+      "id": "AUD-21",
+      "p": "P2",
+      "type": "Consistencia de interfaz",
+      "validation": "Confirmado por ciclo de vida y ausencia de invalidación",
+      "title": "Inicio, catálogo y perfil conservan datos obsoletos tras editar reseñas",
+      "loc": [
+        [
+          "apps/mobile/App.tsx",
+          149
+        ],
+        [
+          "apps/mobile/src/screens/HomeScreen.tsx",
+          105
+        ],
+        [
+          "apps/mobile/src/screens/ProfileScreen.tsx",
+          126
+        ],
+        [
+          "apps/mobile/src/services/vehicleService.ts",
+          424
+        ]
+      ],
+      "problem": "Las pestañas permanecen montadas. Home carga el ranking al montar y no utiliza isActive; las reseñas del perfil se cargan al cambiar user. Publicar/editar/borrar una reseña no invalida esas vistas ni las cachés de catálogo.",
+      "impact": "Volver del detalle puede mostrar un ranking, conteo o historial anterior hasta recargar la app o ejecutar una actualización específica.",
+      "reproduce": "Con backend de staging, publicar o borrar una reseña, volver a Inicio y Perfil sin cambiar de usuario y comparar con el detalle actualizado.",
+      "action": "Centralizar invalidación y suscripción de datos por mutación y refrescar al activar las vistas cuando sea necesario.",
+      "acceptance": "Una mutación de reseña se refleja en todas las vistas relacionadas sin reiniciar sesión ni la app.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Eventos de datos invalidan catálogo y refrescan inicio/perfil/paquetes; contadores de perfil comprobados tras cambios de reseñas y favoritos."
+      }
+    },
+    {
+      "id": "AUD-22",
+      "p": "P1",
+      "type": "Dependencias",
+      "validation": "Verificado con npm audit online; explotación no demostrada",
+      "title": "npm reporta 19 paquetes afectados, incluido shell-quote crítico",
+      "loc": [
+        [
+          "package-lock.json",
+          1
+        ]
+      ],
+      "problem": "El registro devolvió 1 crítico, 9 altos, 4 moderados y 5 bajos. shell-quote 1.10.0 está en el lockfile y aparece por react-native → react-devtools-core, además de la cadena de herramientas Expo.",
+      "impact": "Existe deuda de actualización en dependencias y herramientas. La clasificación del registro no demuestra que el vector sea alcanzable desde la app publicada; varias alertas afectan compilación/desarrollo.",
+      "reproduce": "npm audit --json --ignore-scripts. Resultado íntegro en evidence/npm-audit.json. Referencia GHSA-pqg4-j6r4-53mv.",
+      "action": "Revisar alcance y cadenas, actualizar versiones compatibles y verificar con Expo. Algunas sugerencias automáticas proponen bajar Expo a 51: no aplicarlas ciegamente.",
+      "acceptance": "Un nuevo audit y una revisión de alcanzabilidad documentan la resolución o aceptación explícita de cada alerta relevante, con los builds y pruebas compatibles.",
+      "remediation": {
+        "status": "parcial_con_pendiente_externo",
+        "notes": "Parches compatibles: 19 a 8 avisos, sin críticos ni moderados. Persisten deepmerge y zod en herramientas de Expo; no forzar Expo 51 ni Zod 4 sobre una dependencia 3.x."
+      }
+    },
+    {
+      "id": "AUD-23",
+      "p": "P2",
+      "type": "Accesibilidad",
+      "validation": "Confirmado en controles de la app; sin sesión de lector de pantalla",
+      "title": "Controles esenciales basados en iconos carecen de nombre accesible",
+      "loc": [
+        [
+          "apps/mobile/src/components/BottomNavBar.tsx",
+          67
+        ],
+        [
+          "apps/mobile/src/components/ReviewFormModal.tsx",
+          125
+        ],
+        [
+          "apps/mobile/src/components/ReviewFormModal.tsx",
+          140
+        ]
+      ],
+      "problem": "No se encontraron accessibilityLabel/accessibilityRole en la app. Botones de cerrar, borrar, favoritos y estrellas dependen de iconos; la barra oculta visualmente las etiquetas inactivas.",
+      "impact": "Un lector de pantalla puede anunciar controles sin un nombre útil y sin estado seleccionado o calificación.",
+      "reproduce": "Inspeccionar las props de esos controles y probar la selección de estrellas/cierre con TalkBack o un lector web. Esa prueba de dispositivo queda pendiente.",
+      "action": "Añadir nombres, roles y estados accesibles a los controles y probar foco, teclado, contraste y tamaño de texto.",
+      "acceptance": "Los flujos de navegación, reseña y cierre se completan con lector de pantalla y teclado con anuncios comprensibles.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Roles y nombres accesibles añadidos a botones esenciales, estrellas, navegación, favoritos y controles de iconos; acciones separadas para evitar botones anidados."
+      }
+    },
+    {
+      "id": "AUD-24",
+      "p": "P2",
+      "type": "Trazabilidad de imágenes",
+      "validation": "Confirmado en el flujo de metadatos; sin dictamen legal",
+      "title": "Se pierde la fuente y licencia específica al publicar imágenes",
+      "loc": [
+        [
+          "vehicle_images_commons.py",
+          65
+        ],
+        [
+          "vehicle_images_commons.py",
+          450
+        ],
+        [
+          "apps/mobile/src/components/PhotoCreditsModal.tsx",
+          122
+        ],
+        [
+          "apps/mobile/src/components/PhotoCreditsModal.tsx",
+          167
+        ]
+      ],
+      "problem": "La búsqueda recopila source_page y license, pero el paso de publicación conserva en vehicles solo URL y crédito de texto. La pantalla afirma una licencia genérica sin mostrar el enlace a la fuente ni la licencia por imagen.",
+      "impact": "No se puede verificar desde la app la procedencia, licencia ni transformaciones de cada foto. Rehospedar en Cloudinary hace más importante conservar esa relación.",
+      "reproduce": "Seguir un candidato desde search_commons_images hasta apply_approved_images y PhotoCreditsModal. La ausencia de paginación de créditos se registra también en AUD-16.",
+      "action": "Persistir autor, fuente original, identificador/licencia y enlace correspondientes, junto a la transformación; validar los requisitos de cada recurso por separado.",
+      "acceptance": "Cada imagen publicada dispone de metadatos verificables y accesibles. Esta auditoría no determina incumplimiento de licencias concretas.",
+      "remediation": {
+        "status": "parcial_con_pendiente_externo",
+        "notes": "Publicación conserva autor/fuente/licencia/enlace/cambios y rechaza atribuciones incompletas; UI no inventa licencias. Fotografías históricas aún requieren revisión."
+      }
+    },
+    {
+      "id": "AUD-25",
+      "p": "P2",
+      "type": "Control de calidad",
+      "validation": "Brecha verificada en archivos y scripts versionados",
+      "title": "No existe una suite de aplicación ni una integración continua de validación",
+      "loc": [
+        [
+          "package.json",
+          9
+        ],
+        [
+          "apps/mobile/package.json",
+          46
+        ]
+      ],
+      "problem": "No se encontraron tests automatizados de la app, configuración de runner, pruebas RLS ni workflows de CI. Los archivos test_*.py de scratch son utilidades manuales de imágenes/red, no una suite de regresión de la aplicación.",
+      "impact": "Los defectos de contratos, persistencia y permisos no bloquean una entrega. Tener strict:true no protege si typecheck no se ejecuta como requisito.",
+      "reproduce": "Inspeccionar scripts, archivos de test y .github/workflows del estado auditado. Las pruebas reproduce.cjs se añadieron únicamente como evidencia de esta auditoría.",
+      "action": "Incorporar typecheck/lint/export, pruebas de servicios de persistencia, una matriz RLS y flujos críticos de autenticación/reseñas a CI.",
+      "acceptance": "Una entrega exige comprobaciones reales y las regresiones relevantes hacen fallar la validación antes de publicar.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "17 pruebas unitarias y 19 casos de integración, repetidos en local y remoto. Las dos ejecuciones TAP pasan 20/20 contando la prueba contenedora. Workflow de GitHub preparado, todavía no ejecutado allí."
+      }
+    },
+    {
+      "id": "AUD-26",
+      "p": "P3",
+      "type": "Documentación",
+      "validation": "Contradicciones verificadas en documentos y código",
+      "title": "La documentación de estado mezcla planes pendientes con funciones implementadas",
+      "loc": [
+        [
+          "docs/MVP-Fase1.md",
+          20
+        ],
+        [
+          "docs/contexto-proyecto.md",
+          29
+        ],
+        [
+          "docs/marcas-y-modelos.md",
+          13
+        ]
+      ],
+      "problem": "MVP-Fase1 presenta setup/auth/catálogo como próximos pasos en unas secciones aunque ya existen en código. Las cifras varían entre 81.611, 81.623 y 82.034; se presenta Local-First/Edge Functions como arquitectura sin su implementación actual.",
+      "impact": "Un nuevo colaborador puede planificar trabajo duplicado o dar por disponibles garantías de offline y backend que no existen en el repositorio.",
+      "reproduce": "Comparar Estado actual y Plan de trabajo con App.tsx, los servicios y las dependencias instaladas.",
+      "action": "Separar visión, roadmap y estado comprobado; anotar fecha, entorno y consulta que produce cada cifra de catálogo.",
+      "acceptance": "Un README y un estado fechado describen cómo arrancar y qué está implementado, probado, pendiente y desplegado.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "Documentos de fases identificados como planificación histórica; README e informe de verificación describen el estado actual."
+      }
+    },
+    {
+      "id": "AUD-27",
+      "p": "P2",
+      "type": "Reproducibilidad",
+      "validation": "Brecha verificada; ejecutable Python por defecto no configurado",
+      "title": "Faltan instrucciones y manifiestos para reproducir el entorno completo",
+      "loc": [
+        [
+          ".gitignore",
+          16
+        ],
+        [
+          "scripts/import_sii_vehicles.py",
+          4
+        ],
+        [
+          "vehicle_images_commons.py",
+          7
+        ],
+        [
+          "apps/mobile/app.json",
+          1
+        ]
+      ],
+      "problem": "No hay README de arranque ni .env.example; .env* ignora también esa posible plantilla. Los scripts Python no tienen requirements/pyproject ni versión fijada. Tampoco se versiona un flujo de distribución EAS; app.json mantiene identificadores de plantilla.",
+      "impact": "Un clon limpio depende de conocimiento local para configurar credenciales públicas/privadas, Python, Storage y distribución. En este equipo, el comando python apunta a un pyenv sin versión configurada.",
+      "reproduce": "Inventariar manifiestos e instrucciones. La revisión de sintaxis se puede hacer con el Python incluido en el runtime de Codex, pero eso no constituye un entorno del proyecto.",
+      "action": "Documentar instalación y configuración, añadir plantillas sin secretos y manifiestos/versiones de Python, y definir el procedimiento Android de build y distribución.",
+      "acceptance": "Otra máquina configura un entorno de desarrollo y una compilación de prueba siguiendo solamente archivos versionados.",
+      "remediation": {
+        "status": "corregido_en_alcance_verificado",
+        "notes": "README, ejemplos de entorno, manifiesto Python y herramientas locales reproducibles. Configuración de tiendas y firma se difiere hasta preparar publicación."
+      }
+    }
+  ],
+  "remediationDate": "2026-10-29",
+  "currentVerification": "VERIFICACION.md",
+  "remoteState": {
+    "status": "actualizado_y_verificado",
+    "vehicles": 82034,
+    "models": 3987,
+    "profiles": 2,
+    "authUsers": 3,
+    "reviews": 5,
+    "summaries": 231,
+    "backup": "evidence/remote-backup-summary.json",
+    "schema": "evidence/remote-upgrade-verification.json",
+    "administrativeAccess": "login_cli_completado",
+    "preservation": "evidence/remote-preservation.json",
+    "generationEnabled": false
+  },
+  "localPhotosRecovered": 43859,
+  "verificationSummary": {
+    "unitTests": 17,
+    "integrationCasesPerEnvironment": 19,
+    "integrationLocalTapPassed": 20,
+    "integrationRemoteTapPassed": 20,
+    "typecheck": "passed",
+    "lint": "passed",
+    "expoDoctorPassed": 21,
+    "paidGenerationPerformed": false
+  },
+  "additionalRepairs": [
+    {
+      "id": "FIX-01",
+      "status": "corregido",
+      "description": "Hooks condicionales del carrusel, tema oscuro y BackHandler web."
+    },
+    {
+      "id": "FIX-02",
+      "status": "corregido",
+      "description": "Consultas de catálogo completo y filtros combinados que agotaban el tiempo de espera."
+    },
+    {
+      "id": "FIX-03",
+      "status": "corregido",
+      "description": "Marcas desalineadas, confirmación incorrecta de privacidad y especificaciones ficticias en paquetes."
+    },
+    {
+      "id": "FIX-04",
+      "status": "corregido_y_probado_local_y_remoto",
+      "description": "Las reseñas siguen el modelo de su variante al corregirlo. Las fusiones que duplican una opinión se rechazan sin borrar reseñas."
+    }
+  ]
+}

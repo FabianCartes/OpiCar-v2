@@ -1,0 +1,54 @@
+{
+  "checkedAt": "2026-10-30T02:20:39.737Z",
+  "supabaseEnvironment": "remote",
+  "writesPerformed": false,
+  "paidGenerationPerformed": false,
+  "results": [
+    {
+      "service": "cloudinary_admin",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 559
+    },
+    {
+      "service": "cloudinary_delivery",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 93
+    },
+    {
+      "service": "gemini_models_readonly",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 1124,
+      "availableModels": 50
+    },
+    {
+      "service": "supabase_auth",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 278,
+      "emailEnabled": true,
+      "googleEnabled": true
+    },
+    {
+      "service": "supabase_database",
+      "state": "operational",
+      "status": 206,
+      "durationMs": 1035,
+      "sampleRows": 1
+    },
+    {
+      "service": "supabase_storage",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 543
+    },
+    {
+      "service": "wikimedia_api",
+      "state": "operational",
+      "status": 200,
+      "durationMs": 762
+    }
+  ]
+}

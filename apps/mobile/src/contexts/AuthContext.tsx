@@ -57,12 +57,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           updated_at: new Date().toISOString(),
         };
 
-        // Crear fila persistente en Supabase public.profiles si no existe
-        await supabase.from('profiles').upsert({
-          id: userId,
-          display_name: defaultName,
-          avatar_url: activeUser?.user_metadata?.avatar_url || null,
-        });
+        // El trigger crea el perfil al registrar la cuenta. Nunca convertir un fallo de lectura en escritura.
+        if (error) return;
+        const fields = { display_name: defaultName, avatar_url: fallbackProfile.avatar_url };
+        const result = data
+          ? await supabase.from('profiles').update(fields).eq('id', userId)
+          : await supabase.from('profiles').insert({ id: userId, ...fields });
+        if (result.error) return;
 
         setProfile(fallbackProfile);
       }
@@ -182,6 +183,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     let isMounted = true;
 
+    // Timeout de seguridad para desbloquear la pantalla si la conexión a Supabase se demora
+    const timeoutId = setTimeout(() => {
+      if (isMounted) setLoading(false);
+    }, 3500);
+
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
@@ -196,7 +202,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn('Error fetching session:', err);
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (isMounted) {
+          clearTimeout(timeoutId);
+          setLoading(false);
+        }
       });
 
     const {
@@ -213,11 +222,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         setProfile(null);
       }
+      clearTimeout(timeoutId);
       setLoading(false);
     });
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
       subscription.unsubscribe();
     };
   }, []);
@@ -231,7 +242,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signUp = async (email: string, password: string, displayName?: string) => {
     try {
       const cleanEmail = email.toLowerCase().trim();
-      console.log('📝 Intentando registrar:', cleanEmail);
 
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
@@ -241,13 +251,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             display_name: displayName || cleanEmail.split('@')[0],
           },
         },
-      });
-
-      console.log('📝 Resultado Supabase signUp:', {
-        userId: data?.user?.id,
-        hasSession: !!data?.session,
-        identitiesCount: data?.user?.identities?.length,
-        error: error?.message,
       });
 
       if (error) {
@@ -281,7 +284,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const cleanEmail = email.toLowerCase().trim();
       const cleanToken = token.trim();
-      console.log('🔑 Verificando OTP para:', cleanEmail, 'Token:', cleanToken);
 
       const { data, error } = await supabase.auth.verifyOtp({
         email: cleanEmail,
@@ -327,17 +329,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (email: string, password: string) => {
     try {
       const cleanEmail = email.toLowerCase().trim();
-      console.log('🔑 Intentando iniciar sesión:', cleanEmail);
 
       const { data, error } = await supabase.auth.signInWithPassword({
         email: cleanEmail,
         password,
-      });
-
-      console.log('🔑 Resultado Supabase signIn:', {
-        userId: data?.user?.id,
-        hasSession: !!data?.session,
-        error: error?.message,
       });
 
       if (error) {
@@ -365,8 +360,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const redirectUrl = makeRedirectUri({
         path: 'auth/callback',
       });
-
-      console.log('🔗 URL de Redirección usada:', redirectUrl);
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
@@ -424,16 +417,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const updateProfile = async (displayName: string, avatarUrl?: string) => {
     if (!user) return { error: 'No hay usuario autenticado.' };
 
+    if (!displayName.trim()) return { error: 'Escribe un nombre para tu perfil.' };
     try {
       const updates = {
-        id: user.id,
-        display_name: displayName,
+        display_name: displayName.trim(),
         avatar_url: avatarUrl || profile?.avatar_url || null,
         updated_at: new Date().toISOString(),
       };
 
       // 1. Actualizar tabla public.profiles
-      const { error: profileError } = await supabase.from('profiles').upsert(updates);
+      const { error: profileError } = await supabase.from('profiles').update(updates).eq('id', user.id).select('id').single();
 
       if (profileError) return { error: profileError.message };
 

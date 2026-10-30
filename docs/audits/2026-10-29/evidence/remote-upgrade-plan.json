@@ -1,0 +1,22 @@
+{
+  "migrations": [
+    "20261029000000_base.sql",
+    "20261029000100_reliability.sql",
+    "20261029000200_favorites_and_metadata.sql",
+    "20261029000300_review_likes.sql",
+    "20261029000400_ai_budget.sql",
+    "20261029000500_catalog_performance.sql",
+    "20261029000600_skip_unused_filters.sql",
+    "20261029000700_precompute_filter_text.sql",
+    "20261029000800_precompute_search.sql",
+    "20261029000900_catalog_consistency.sql"
+  ],
+  "transaction": true,
+  "preservesRowsAndOriginalValues": true,
+  "expectedCounts": {
+    "reviews": 5,
+    "packages": 0,
+    "profiles": 2,
+    "vehicles": 82034
+  }
+}

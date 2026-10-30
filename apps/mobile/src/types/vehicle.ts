@@ -1,5 +1,6 @@
 export interface Vehicle {
   id: string;
+  model_id?: string;
   sii_code: string;
   year: number;
   vehicle_type?: string | null;
@@ -19,6 +20,12 @@ export interface Vehicle {
   fiscal_valuation?: number | null;
   circulation_permit?: number | null;
   ev_benefit_law_21505?: string | null;
+  image_url?: string | null;
+  image_credit?: string | null;
+  image_source_url?: string | null;
+  image_license?: string | null;
+  image_license_url?: string | null;
+  image_changes?: string | null;
   valuation_year: number;
   created_at?: string;
   updated_at?: string;
@@ -70,10 +77,13 @@ export interface AISummary {
   verdict: string;
   based_on_review_count: number;
   updated_at?: string;
+  reviews_fingerprint?: string;
+  source?: 'gemini' | 'specifications' | 'unavailable';
 }
 
 export interface GroupedVehicleModel {
   id: string;
+  modelId?: string;
   brand: string;
   model: string;
   minYear: number;
@@ -86,8 +96,21 @@ export interface GroupedVehicleModel {
 
 export interface VehicleFilterParams {
   search?: string;
+  model?: string;
   brand?: string;
+  brands?: string[];
   fuelType?: string;
+  fuelTypes?: string[];
+  transmission?: string;
+  transmissions?: string[];
+  drivetrain?: string;
+  drivetrains?: string[];
+  vehicleType?: string;
+  vehicleTypes?: string[];
+  minCc?: number;
+  maxCc?: number;
+  minPermit?: number;
+  maxPermit?: number;
   year?: number;
   page?: number;
   limit?: number;

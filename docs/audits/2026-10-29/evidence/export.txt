@@ -1,0 +1,27 @@
+Date: 2026-10-29, America/Santiago.
+Working directory: apps/mobile.
+
+CI=1
+EXPO_PUBLIC_GEMINI_API_KEY=AUDIT_PUBLIC_KEY_MARKER
+EXPO_NO_TELEMETRY=1
+
+npx --no-install expo export --platform web --platform android --max-workers 2 --output-dir <temporary audit directory>
+
+Exit: 0.
+Web Bundled 372714ms apps/mobile/index.ts (599 modules).
+Android Bundled 605772ms apps/mobile/index.ts (1199 modules).
+
+Web outputs:
+_expo/static/css/web-fe5921eb9a9efff4f9091d6d2f4c497d.css (28 KB)
+_expo/static/js/web/index-08ac448bb9161af7f240c82d18e9e410.js (1.7 MB)
+
+Android output:
+_expo/static/js/android/index-4018986902c324f9314908e65e438085.hbc (4.1 MB)
+
+78 asset entries, plus favicon.ico, index.html and metadata.json.
+Exported to C:/Users/fabia/AppData/Local/Temp/opicar-audit-2026-10-29-verified-export.
+The binaries are not committed as audit evidence.
+
+Durations are observations of this run on this host, not product performance benchmarks.
+This verifies JavaScript/CSS/asset bundling, not TypeScript correctness, a signed Android package, or runtime functionality.
+The initial unrestricted-worker attempt was interrupted; this is the completed two-worker run.

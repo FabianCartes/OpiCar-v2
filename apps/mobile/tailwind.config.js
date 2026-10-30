@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: "class",
   content: ["./App.{js,jsx,ts,tsx}", "./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
@@ -15,6 +16,13 @@ module.exports = {
         "accent-secondary": "#C1121F",
       },
       fontFamily: {
+        sans: ["Poppins_400Regular", "sans-serif"],
+        "sans-light": ["Poppins_300Light", "sans-serif"],
+        "sans-medium": ["Poppins_500Medium", "sans-serif"],
+        "sans-semibold": ["Poppins_600SemiBold", "sans-serif"],
+        "sans-bold": ["Poppins_700Bold", "sans-serif"],
+        "sans-extrabold": ["Poppins_800ExtraBold", "sans-serif"],
+        "sans-black": ["Poppins_900Black", "sans-serif"],
         mono: ["Courier", "monospace"],
       },
     },

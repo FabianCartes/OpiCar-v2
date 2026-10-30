@@ -1,5 +1,7 @@
 # OpiCar — Fase 2: Directorio de talleres y concesionarias
 
+> Actualización 29-10-2026: este documento conserva la visión y planificación histórica. Para instalación, funcionalidades verificadas y pendientes vigentes, consultar `README.md` y `docs/audits/2026-10-29/VERIFICACION.md`. Las menciones de PowerSync, mapas, convoys y funciones sociales son objetivos futuros, no funciones implementadas.
+
 > **Nota para cualquier agente de código que lea este documento:** misma convención que el documento de Fase 1.
 > - `[AGENTE]` → ejecutable de forma autónoma.
 > - `[BLOQUEADO: requiere X]` → tuya, pero no puedes avanzar hasta que exista esa variable/credencial.

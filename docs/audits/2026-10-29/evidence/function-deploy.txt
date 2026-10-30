@@ -1,0 +1,1 @@
+{"project_ref":"cvrlikwsihsvleqfddrd","functions":["generate-summary"],"dashboard_url":"https://supabase.com/dashboard/project/cvrlikwsihsvleqfddrd/functions","message":"Deployed Functions."}

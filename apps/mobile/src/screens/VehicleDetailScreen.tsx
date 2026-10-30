@@ -1,3 +1,6 @@
+import { ServiceErrorNotice } from '../components/ServiceErrorNotice';
+import { errorMessage } from '../lib/serviceErrors';
+import { appAlert as Alert } from '../components/AlertProvider';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   View,
@@ -5,9 +8,9 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -100,7 +103,27 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
   autoScrollToUserReview,
 }) => {
   const { user } = useAuth();
+  const [serviceError, setServiceError] = useState('');
+  const reviewsRequest = useRef(0);
   const scrollViewRef = useRef<ScrollView>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+
+  const [detailImageLoading, setDetailImageLoading] = useState<boolean>(true);
+  const [detailImageError, setDetailImageError] = useState<boolean>(false);
+
+  // Animación de desvanecimiento de la foto (se desvanece primero entre 0 y 200px)
+  const imageOpacity = scrollY.interpolate({
+    inputRange: [0, 200],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+
+  // Animación de desvanecimiento de las sombras (permanecen más tiempo y se desvanecen más lento entre 0 y 360px)
+  const shadowOpacity = scrollY.interpolate({
+    inputRange: [0, 360],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
 
   // Estado del modal explicativo de especificaciones técnicas
   const [selectedSpecForExplanation, setSelectedSpecForExplanation] = useState<{
@@ -133,7 +156,9 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
         .then((keys) => {
           const key = `${groupedModel.brand.trim().toUpperCase()}::${groupedModel.model.trim().toUpperCase()}`;
           setIsFavorite(keys.has(key));
-        });
+        }).catch(err => setServiceError(errorMessage(err, 'No se pudieron cargar tus favoritos.')));
+    } else {
+      setIsFavorite(false);
     }
   }, [user?.id, groupedModel]);
 
@@ -143,18 +168,22 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
       return;
     }
 
+    try {
     const { isFavorite: newStatus } = await favoriteService.toggleFavorite(
       user.id,
       groupedModel.brand,
       groupedModel.model
     );
     setIsFavorite(newStatus);
+    } catch (err) { setServiceError(errorMessage(err, 'No se pudo guardar el favorito.')); }
   };
 
   // Cargar todas las variantes (años y versiones) para el modelo seleccionado
   const loadVariants = useCallback(async () => {
     setLoadingVariants(true);
-    const variants = await vehicleService.getModelVariants(groupedModel.brand, groupedModel.model);
+    setServiceError('');
+    try {
+    const variants = await vehicleService.getModelVariants(groupedModel.brand, groupedModel.model, groupedModel.modelId);
     setAllVariants(variants);
 
     if (variants.length > 0) {
@@ -168,8 +197,9 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
         if (matchHighest) setSelectedVehicle(matchHighest);
       }
     }
-    setLoadingVariants(false);
-  }, [groupedModel.brand, groupedModel.model]);
+    } catch (err) { setServiceError(errorMessage(err, 'No se pudieron cargar las versiones.')); }
+    finally { setLoadingVariants(false); }
+  }, [groupedModel.brand, groupedModel.model, groupedModel.modelId]);
 
   useEffect(() => {
     loadVariants();
@@ -180,25 +210,30 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
 
   // Cargar Reseñas y Resumen IA para todas las variantes del modelo
   const loadReviewsAndAI = useCallback(async (activeVehicle: Vehicle, variantsList: Vehicle[]) => {
-    setLoadingReviews(true);
-    setLoadingSummary(true);
-
-    const variantIds = variantsList.length > 0 ? variantsList.map((v) => v.id) : [activeVehicle.id];
-    const fetchedReviews = await reviewService.getReviewsByVehicleIds(variantIds, user?.id);
-    setReviews(fetchedReviews);
-    setLoadingReviews(false);
-
-    const aiSummary = await geminiService.getOrGenerateAISummary(activeVehicle, fetchedReviews);
-    setSummary(aiSummary);
-    setLoadingSummary(false);
+    const request = ++reviewsRequest.current;
+    setLoadingReviews(true); setLoadingSummary(true);
+    try {
+      const variantIds = variantsList.length ? variantsList.map(v=>v.id) : [activeVehicle.id];
+      const fetchedReviews = await reviewService.getReviewsByVehicleIds(variantIds, user?.id);
+      if (request !== reviewsRequest.current) return;
+      setReviews(fetchedReviews); setLoadingReviews(false);
+      const aiSummary = await geminiService.getOrGenerateAISummary(activeVehicle, fetchedReviews);
+      if (request === reviewsRequest.current) setSummary(aiSummary);
+    } catch (err) {
+      if (request === reviewsRequest.current) setServiceError(errorMessage(err, 'No se pudieron cargar las opiniones.'));
+    } finally {
+      if (request === reviewsRequest.current) { setLoadingReviews(false); setLoadingSummary(false); }
+    }
   }, [user?.id]);
 
   useEffect(() => {
-    loadReviewsAndAI(
+    if (loadingVariants) return;
+    void loadReviewsAndAI(
       selectedVehicle,
       allVariants.length > 0 ? allVariants : [selectedVehicle]
     );
-  }, [allVariants, selectedVehicle, loadReviewsAndAI]);
+    return () => { ++reviewsRequest.current; };
+  }, [allVariants, selectedVehicle, loadReviewsAndAI, loadingVariants]);
 
   // Auto-scroll a las reseñas si viene de presionar una reseña propia
   useEffect(() => {
@@ -209,6 +244,8 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
       return () => clearTimeout(timer);
     }
   }, [autoScrollToUserReview, loadingReviews]);
+
+  useEffect(() => { setDetailImageError(false); setDetailImageLoading(true); }, [selectedVehicle.image_url]);
 
   // Años únicos disponibles para el modelo ordenados desc
   const availableYears = useMemo(() => {
@@ -333,11 +370,13 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
     if (!userReview) return;
     try {
       const ok = await reviewService.deleteReview(userReview.id);
+      if (!ok) throw new Error('El servidor no confirmó la eliminación.');
       if (ok) {
         loadReviewsAndAI(selectedVehicle, allVariants);
       }
     } catch (error) {
-      console.error('Error deleting review:', error);
+      Alert.alert('No se pudo eliminar la reseña',errorMessage(error,'Revisa la conexión.'));
+      throw error;
     }
   };
 
@@ -414,63 +453,136 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
 
   return (
     <View className="flex-1 bg-[#000000]">
-      {/* Top Header Barra Superior Negra Sólida */}
-      <View className="bg-[#000000] pt-12 pb-3 px-4 border-b border-[#262626] flex-row items-center justify-between z-10">
-        <TouchableOpacity
-          onPress={onBack}
-          className="flex-row items-center space-x-1"
+      <ServiceErrorNotice message={serviceError} onRetry={()=>{ void loadVariants(); }} />
+      <View style={{ flex: 1, position: 'relative', overflow: 'hidden', backgroundColor: '#000000' }}>
+        {/* HERO BANNER ESTÁTICO DE FONDO (h-80 ~ 320px) CON FONDO NEGRO ABSOLUTO (#000000) SIN LÍNEA DE CORTE */}
+        <View className="absolute top-0 left-0 right-0 h-80 z-0 bg-[#000000] overflow-hidden">
+          {/* FOTO DEL AUTO (Se desvanece primero entre 0 y 200px) */}
+          <Animated.View style={{ opacity: imageOpacity }} className="w-full h-full">
+            {(selectedVehicle?.image_url || groupedModel?.representativeVehicle?.image_url) && !detailImageError ? (
+              <>
+                <Image
+                  source={{ uri: (selectedVehicle?.image_url || groupedModel?.representativeVehicle?.image_url!).split('?')[0] }}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                  onLoadStart={() => setDetailImageLoading(true)}
+                  onLoadEnd={() => setDetailImageLoading(false)}
+                  onError={() => {
+                    setDetailImageLoading(false);
+                    setDetailImageError(true);
+                  }}
+                />
+                {detailImageLoading && (
+                  <View className="absolute inset-0 bg-[#000000] items-center justify-center z-10">
+                    <ActivityIndicator size="large" color="#E6192E" />
+                  </View>
+                )}
+              </>
+            ) : (
+              <View className="w-full h-full items-center justify-center bg-[#000000]">
+                <Ionicons name="car-sport" size={80} color="#E6192E" style={{ opacity: 0.25 }} />
+              </View>
+            )}
+          </Animated.View>
+
+          {/* SOMBRAS (Se desvanecen suavemente hacia el fondo negro #000000) */}
+          <Animated.View style={{ opacity: shadowOpacity }} className="absolute inset-0 z-10 pointer-events-none">
+            {/* Sombra Superior Mínima para proteger Botones Flotantes */}
+            <LinearGradient
+              colors={['rgba(0,0,0,0.7)', 'transparent']}
+              style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 70 }}
+            />
+
+            {/* Sombra Inferior Suave en la parte baja de la foto que desvanece a negro (#000000) */}
+            <LinearGradient
+              colors={['transparent', 'rgba(0,0,0,0.3)', 'rgba(0,0,0,0.85)', '#000000']}
+              style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 80 }}
+            />
+          </Animated.View>
+        </View>
+
+        {/* Botones Flotantes en Glassmorphism (Volver y Favorito) Siempre Visibles */}
+        <View className="absolute top-12 left-4 right-4 flex-row items-center justify-between z-30">
+          <TouchableOpacity accessibilityRole="button"
+            accessibilityLabel="Volver" onPress={onBack}
+            activeOpacity={0.8}
+            className="bg-[#000000]/60 border border-white/20 px-4 py-2.5 rounded-full flex-row items-center active:bg-black shadow-2xl backdrop-blur-md"
+          >
+            <Ionicons name="chevron-back" size={20} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text className="text-white font-sans font-extrabold text-sm tracking-wider uppercase">Catálogo</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity accessibilityRole="button"
+            accessibilityLabel={isFavorite ? 'Quitar de favoritos' : 'Agregar a favoritos'} accessibilityState={{selected: isFavorite}} onPress={handleToggleFavoriteVehicle}
+            className={`p-3 rounded-full border shadow-2xl backdrop-blur-md ${
+              isFavorite
+                ? 'bg-[#E6192E] border-[#E6192E]'
+                : 'bg-[#000000]/60 border-white/20'
+            }`}
+          >
+            <Ionicons
+              name={isFavorite ? 'heart' : 'heart-outline'}
+              size={22}
+              color="#FFFFFF"
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* Contenido Desplazable (Scroll) con evento Animado para Desvanecer Foto */}
+        <Animated.ScrollView
+          ref={scrollViewRef}
+          className="flex-1 pt-0 z-10"
+          contentContainerStyle={{ paddingBottom: 100 }}
+          showsVerticalScrollIndicator={false}
+          onScroll={Animated.event(
+            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            { useNativeDriver: true }
+          )}
+          scrollEventThrottle={16}
         >
-          <Ionicons name="chevron-back" size={16} color="#A7A7A7" />
-          <Text className="text-[#A7A7A7] font-sans font-medium text-xs">Catálogo</Text>
-        </TouchableOpacity>
+          {/* Espaciador Superior para permitir ver la foto estática de fondo */}
+          <View className="h-44" />
 
-        <TouchableOpacity onPress={onBack} className="flex-row items-center active:opacity-70">
-          <Text className="text-xs font-bold font-sans">
-            <Text className="text-[#F9F9F9]">Opi</Text>
-            <Text className="text-[#C1121F]">Car</Text>
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <LinearGradient
-        colors={['#2A2A2A', '#121212', '#050505']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ flex: 1 }}
-      >
-        <ScrollView ref={scrollViewRef} className="flex-1 px-4 pt-4" showsVerticalScrollIndicator={false}>
-          {/* Header de Modelo y Botón de Favorito */}
-          <View className="flex-row justify-between items-start mb-4">
-            <View className="flex-1 pr-2">
-              <Text className="text-xs font-sans text-[#A7A7A7] font-medium mb-0.5">
+          {/* Header del Modelo e Información Principal Flotante */}
+          <View className="px-4 mb-4 z-20">
+            {/* Cápsula en Glassmorphism de Alto Contraste para Marca y Rango de Años */}
+            <View className="flex-row items-center space-x-2 mb-2 self-start bg-black/80 border border-white/20 px-3.5 py-1.5 rounded-full backdrop-blur-md shadow-2xl">
+              <Ionicons name="car-sport" size={13} color="#E6192E" style={{ marginRight: 4 }} />
+              <Text className="text-xs font-sans font-extrabold text-[#F9F9F9] uppercase tracking-wider">
                 {toTitleCase(groupedModel.brand)}
               </Text>
-              <Text className="text-3xl font-sans font-bold text-[#F9F9F9] tracking-tight">
-                {groupedModel.model}
+              <Text className="text-xs font-sans text-[#A7A7A7] font-bold">·</Text>
+              <Text className="text-xs font-sans font-extrabold text-[#E6192E]">
+                {groupedModel.minYear}–{groupedModel.maxYear}
               </Text>
             </View>
 
-            <TouchableOpacity
-              onPress={handleToggleFavoriteVehicle}
-              className={`flex-row items-center space-x-1.5 px-3.5 py-2 rounded-xl border ${
-                isFavorite
-                  ? 'bg-[#C1121F]/20 border-[#C1121F]'
-                  : 'bg-[#141414] border-[#262626]'
-              }`}
+            {/* Nombre del Modelo con Contorno / Sombra Negra de Alto Contraste */}
+            <Text
+              className="text-3xl font-extrabold font-sans text-[#F9F9F9] tracking-tight mb-1"
+              style={{
+                textShadowColor: 'rgba(0, 0, 0, 0.95)',
+                textShadowOffset: { width: 0, height: 2 },
+                textShadowRadius: 8,
+              }}
+              numberOfLines={1}
             >
-              <Ionicons
-                name={isFavorite ? 'heart' : 'heart-outline'}
-                size={18}
-                color={isFavorite ? '#C1121F' : '#A7A7A7'}
-              />
-              <Text
-                className={`text-xs font-sans font-bold ${
-                  isFavorite ? 'text-[#C1121F]' : 'text-[#A7A7A7]'
-                }`}
-              >
-                {isFavorite ? 'Guardado' : 'Guardar'}
-              </Text>
-            </TouchableOpacity>
+              {formatModelName(groupedModel.brand, groupedModel.model, selectedVehicle?.version)}
+            </Text>
+
+            {/* Versión con Contorno / Sombra Negra de Alto Contraste */}
+            <Text
+              className="text-xs font-sans text-[#E0E0E0]"
+              style={{
+                textShadowColor: 'rgba(0, 0, 0, 0.95)',
+                textShadowOffset: { width: 0, height: 1.5 },
+                textShadowRadius: 5,
+              }}
+              numberOfLines={1}
+            >
+              {formatVersionName(selectedVehicle?.model || groupedModel.model, selectedVehicle?.version)}
+              {selectedVehicle?.engine_cc ? ` (${selectedVehicle.engine_cc} cc)` : ''}
+            </Text>
           </View>
 
           <View className="mb-5">
@@ -478,7 +590,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               {availableYears.map((yr) => {
                 const isSelected = selectedYear === yr;
                 return (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={yr}
                     onPress={() => handleSelectYear(yr)}
                     className={`px-4 py-2 rounded-xl border mr-2 ${
@@ -506,7 +618,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
                   const isSelected = selectedVehicle.id === variant.id;
                   const formattedVer = formatVersionName(variant.model, variant.version);
                   return (
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       key={variant.id}
                       onPress={() => handleSelectVersion(variant)}
                       className={`px-3 py-1.5 rounded-xl border mr-2 ${
@@ -533,7 +645,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
 
             <View className="flex-row flex-wrap justify-between gap-y-2.5">
               {selectedVehicle.engine_cc ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Cilindrada', val: `${selectedVehicle.engine_cc} cc` })
                   }
@@ -550,7 +662,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.horsepower ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Potencia', val: `${selectedVehicle.horsepower} HP` })
                   }
@@ -567,7 +679,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.fuel_type ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Combustible', val: selectedVehicle.fuel_type || '' })
                   }
@@ -584,7 +696,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.transmission ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({
                       key: 'Transmisión',
@@ -604,7 +716,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.drivetrain ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Tracción', val: selectedVehicle.drivetrain || '' })
                   }
@@ -621,7 +733,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.doors ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Puertas', val: `${selectedVehicle.doors} puertas` })
                   }
@@ -638,7 +750,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.country_origin ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Origen', val: selectedVehicle.country_origin || '' })
                   }
@@ -655,7 +767,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.vehicle_type ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({ key: 'Tipo', val: selectedVehicle.vehicle_type || '' })
                   }
@@ -672,7 +784,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.fiscal_valuation ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({
                       key: 'Tasación',
@@ -694,7 +806,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               ) : null}
 
               {selectedVehicle.circulation_permit ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() =>
                     setSelectedSpecForExplanation({
                       key: 'Permiso',
@@ -724,7 +836,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
                 Equipamiento Incluido
               </Text>
               {selectedVehicle.equipment && selectedVehicle.equipment.length > 10 ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() => setShowAllEquipment(!showAllEquipment)}
                   className="flex-row items-center space-x-1"
                 >
@@ -770,7 +882,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
           <View className="mb-6">
             <View className="flex-row justify-between items-center mb-3">
               <Text className="text-base font-sans font-bold text-[#F9F9F9]">Reseñas</Text>
-              <TouchableOpacity onPress={handleOpenReviewForm}>
+              <TouchableOpacity accessibilityRole="button" onPress={handleOpenReviewForm}>
                 <Text className="text-xs font-sans font-bold text-[#C1121F]">
                   {userReview ? 'Editar reseña' : 'Escribir reseña'}
                 </Text>
@@ -784,7 +896,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
                 <Text className="text-xs font-sans text-[#A7A7A7] text-center mb-3">
                   Sé el primero en dejar una reseña sobre este modelo.
                 </Text>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={handleOpenReviewForm}
                   className="bg-[#141414] border border-[#C1121F] px-4 py-2 rounded-xl flex-row items-center space-x-1.5"
                 >
@@ -797,67 +909,109 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
             ) : (
               <View className="space-y-3">
                 {reviews.map((rev) => {
-                  const isGeneral = rev.body.startsWith('[GENERAL]');
-                  const cleanBodyText = rev.body.replace(/^\[GENERAL\]\s*/i, '');
+                  const isGeneral = Boolean(rev.body && rev.body.startsWith('[GENERAL]'));
+                  const cleanBodyText = (rev.body || '').replace(/^\[GENERAL\]\s*/i, '');
                   const isOwnReview = user?.id === rev.user_id;
+                  const veh = Array.isArray(rev.vehicles) ? rev.vehicles[0] : rev.vehicles;
+                  const displayYear = isGeneral ? 'General' : (veh?.year ? `${veh.year}` : null);
+                  const reviewerName = rev.profiles?.display_name || 'Conductor';
+                  const initialLetter = reviewerName[0].toUpperCase();
+                  const avatarUrl = rev.profiles?.avatar_url;
 
                   return (
                     <View
                       key={rev.id}
-                      className={`bg-[#141414] border p-4 rounded-2xl mb-3 ${
-                        isOwnReview ? 'border-[#C1121F]/60' : 'border-[#262626]'
+                      className={`bg-[#141414] border p-4 rounded-3xl mb-3.5 shadow-2xl ${
+                        isOwnReview ? 'border-[#E6192E]/60' : 'border-[#262626]'
                       }`}
                     >
-                      <View className="flex-row justify-between items-center mb-2">
-                        <View className="flex-row items-center space-x-2">
-                          <Ionicons
-                            name="person-circle-outline"
-                            size={20}
-                            color={isOwnReview ? '#C1121F' : '#A7A7A7'}
-                          />
-                          <Text className="text-xs font-sans font-bold text-[#F9F9F9]">
-                            {rev.profiles?.display_name || 'Conductor'}
-                          </Text>
+                      {/* Header de Reseña de la Comunidad: Foto Avatar + Nombre Grande + Etiqueta de Año Separada */}
+                      <View className="flex-row justify-between items-start mb-3">
+                        <View className="flex-row items-center flex-1 pr-2">
+                          {/* Foto de Perfil del Usuario o Inicial Prominente */}
+                          {avatarUrl ? (
+                            <Image
+                              source={{ uri: avatarUrl.split('?')[0] }}
+                              style={{ width: 44, height: 44, borderRadius: 22, marginRight: 12 }}
+                              resizeMode="cover"
+                            />
+                          ) : (
+                            <View className="w-11 h-11 rounded-full bg-[#E6192E]/20 border border-[#E6192E]/50 items-center justify-center mr-3 shadow-md">
+                              <Text className="text-base font-sans font-extrabold text-[#E6192E]">
+                                {initialLetter}
+                              </Text>
+                            </View>
+                          )}
+
+                          {/* Nombre del Usuario Prominente + Etiqueta de Año Separada en Subfila */}
+                          <View className="flex-1">
+                            <Text className="text-base font-extrabold font-sans text-[#F9F9F9] tracking-tight" numberOfLines={1}>
+                              {reviewerName}
+                            </Text>
+
+                            {displayYear ? (
+                              <View className="bg-[#E6192E]/15 border border-[#E6192E]/40 px-2.5 py-0.5 rounded-full flex-row items-center mt-1 self-start">
+                                <Ionicons
+                                  name={isGeneral ? 'sparkles-outline' : 'calendar-outline'}
+                                  size={11}
+                                  color="#E6192E"
+                                  style={{ marginRight: 4 }}
+                                />
+                                <Text className="text-[11px] font-sans font-extrabold text-[#E6192E]">
+                                  {isGeneral ? 'Opinión General' : `Año ${displayYear}`}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </View>
                         </View>
-                        <View className="flex-row space-x-0.5">
+
+                        {/* Puntuación de Estrellas en Cápsula Nítida */}
+                        <View className="flex-row space-x-1 bg-black/60 border border-white/10 px-2.5 py-1 rounded-full backdrop-blur-md">
                           {[1, 2, 3, 4, 5].map((st) => (
                             <Ionicons
                               key={st}
                               name={st <= rev.rating ? 'star' : 'star-outline'}
-                              size={12}
-                              color="#FFB703"
+                              size={13}
+                              color={st <= rev.rating ? '#E6192E' : '#6A6A6A'}
                             />
                           ))}
                         </View>
                       </View>
-                      <Text className="text-xs text-[#A7A7A7] leading-relaxed mb-3">
-                        {cleanBodyText}
-                      </Text>
+
+                      {/* Cuerpo del Comentario */}
+                      <View className="bg-[#1A1A1A] border border-[#282828] p-3.5 rounded-2xl mb-3">
+                        <Text className="text-xs font-sans text-[#E0E0E0] leading-relaxed">
+                          {cleanBodyText}
+                        </Text>
+                      </View>
+
+                      {/* Pie de Reseña: Me Gusta + Reportar */}
                       <View className="flex-row items-center justify-between pt-2 border-t border-[#262626]">
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           onPress={() => handleToggleLike(rev)}
-                          className={`flex-row items-center space-x-1.5 px-2.5 py-1 rounded-lg border ${
+                          className={`flex-row items-center space-x-1.5 px-3 py-1.5 rounded-xl border ${
                             rev.user_has_liked
-                              ? 'bg-[#C1121F]/20 border-[#C1121F]'
-                              : 'bg-[#141414] border-[#262626]'
+                              ? 'bg-[#E6192E]/20 border-[#E6192E]'
+                              : 'bg-[#181818] border-[#2A2A2A]'
                           }`}
                         >
                           <Ionicons
                             name={rev.user_has_liked ? 'heart' : 'heart-outline'}
                             size={14}
-                            color={rev.user_has_liked ? '#C1121F' : '#A7A7A7'}
+                            color={rev.user_has_liked ? '#E6192E' : '#A7A7A7'}
                           />
-                          <Text className={`text-xs font-sans font-bold ${rev.user_has_liked ? 'text-[#C1121F]' : 'text-[#A7A7A7]'}`}>
+                          <Text className={`text-xs font-sans font-bold ${rev.user_has_liked ? 'text-[#E6192E]' : 'text-[#A7A7A7]'}`}>
                             {rev.likes_count || 0}
                           </Text>
                         </TouchableOpacity>
+
                         {!isOwnReview ? (
-                          <TouchableOpacity
+                          <TouchableOpacity accessibilityRole="button"
                             onPress={() => handleOpenReportModal(rev)}
-                            className="flex-row items-center space-x-1 px-2 py-1 rounded-lg bg-[#141414]"
+                            className="flex-row items-center space-x-1 px-2.5 py-1 rounded-xl bg-[#181818] border border-[#262626]"
                           >
-                            <Ionicons name="flag-outline" size={13} color="#646464" />
-                            <Text className="text-[10px] font-sans text-[#646464]">Reportar</Text>
+                            <Ionicons name="flag-outline" size={12} color="#888888" />
+                            <Text className="text-[11px] font-sans text-[#888888] font-medium">Reportar</Text>
                           </TouchableOpacity>
                         ) : null}
                       </View>
@@ -867,8 +1021,8 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
               </View>
             )}
           </View>
-        </ScrollView>
-      </LinearGradient>
+        </Animated.ScrollView>
+      </View>
 
       <ReviewFormModal
         visible={modalVisible}
@@ -940,7 +1094,7 @@ export const VehicleDetailScreen: React.FC<VehicleDetailScreenProps> = ({
                     'Detalle técnico registrado para este modelo en la base de datos oficial.'}
                 </Text>
 
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() => setSelectedSpecForExplanation(null)}
                   className="bg-[#C1121F] active:bg-[#9E0D1B] py-3 rounded-xl items-center"
                 >

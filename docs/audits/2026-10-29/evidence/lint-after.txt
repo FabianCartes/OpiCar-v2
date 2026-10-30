@@ -1,0 +1,4 @@
+
+> opicar-v2@1.0.0 lint
+> eslint apps/mobile
+

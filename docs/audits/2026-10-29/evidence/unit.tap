@@ -1,0 +1,116 @@
+
+> opicar-v2@1.0.0 test
+> node --test tests/*.test.cjs
+
+TAP version 13
+# Subtest: un error del servidor no crea un paquete local ficticio
+ok 1 - un error del servidor no crea un paquete local ficticio
+  ---
+  duration_ms: 206.0942
+  type: 'test'
+  ...
+# Subtest: actualizar o eliminar sin filas afectadas informa fracaso
+ok 2 - actualizar o eliminar sin filas afectadas informa fracaso
+  ---
+  duration_ms: 75.5255
+  type: 'test'
+  ...
+# Subtest: paquetes privados de otro usuario no aparecen aunque una respuesta los incluya
+ok 3 - paquetes privados de otro usuario no aparecen aunque una respuesta los incluya
+  ---
+  duration_ms: 64.8421
+  type: 'test'
+  ...
+# Subtest: un fallo de lectura de paquetes se propaga
+ok 4 - un fallo de lectura de paquetes se propaga
+  ---
+  duration_ms: 44.3848
+  type: 'test'
+  ...
+# Subtest: los likes de paquetes usan la respuesta autoritativa del servidor
+ok 5 - los likes de paquetes usan la respuesta autoritativa del servidor
+  ---
+  duration_ms: 42.0417
+  type: 'test'
+  ...
+# Subtest: favoritos rechazados no confirman el guardado
+ok 6 - favoritos rechazados no confirman el guardado
+  ---
+  duration_ms: 66.5689
+  type: 'test'
+  ...
+# Subtest: favoritos desconocidos no abren el primer resultado ajeno
+ok 7 - favoritos desconocidos no abren el primer resultado ajeno
+  ---
+  duration_ms: 47.3044
+  type: 'test'
+  ...
+# Subtest: catálogo envía el año y nombre exacto sin reconstruir modelos desde una muestra
+ok 8 - catálogo envía el año y nombre exacto sin reconstruir modelos desde una muestra
+  ---
+  duration_ms: 45.7385
+  type: 'test'
+  ...
+# Subtest: el catálogo no convierte un servidor caído en lista vacía
+ok 9 - el catálogo no convierte un servidor caído en lista vacía
+  ---
+  duration_ms: 41.855
+  type: 'test'
+  ...
+# Subtest: la caché se invalida y peticiones simultáneas se deduplican
+ok 10 - la caché se invalida y peticiones simultáneas se deduplican
+  ---
+  duration_ms: 31.5052
+  type: 'test'
+  ...
+# Subtest: paginación sigue leyendo aunque max_rows del servidor sea menor que la página solicitada
+ok 11 - paginación sigue leyendo aunque max_rows del servidor sea menor que la página solicitada
+  ---
+  duration_ms: 13.2136
+  type: 'test'
+  ...
+# Subtest: reseñas paginadas y sus likes no se truncanan a 1000 registros
+ok 12 - reseñas paginadas y sus likes no se truncanan a 1000 registros
+  ---
+  duration_ms: 50.1055
+  type: 'test'
+  ...
+# Subtest: un rechazo de reseñas no se muestra como ausencia de opiniones
+ok 13 - un rechazo de reseñas no se muestra como ausencia de opiniones
+  ---
+  duration_ms: 28.4611
+  type: 'test'
+  ...
+# Subtest: ediciones sin cambiar el número de opiniones invalidan la huella
+ok 14 - ediciones sin cambiar el número de opiniones invalidan la huella
+  ---
+  duration_ms: 7.8911
+  type: 'test'
+  ...
+# Subtest: la ficha de respaldo no inventa motor, transmisión ni fiabilidad
+ok 15 - la ficha de respaldo no inventa motor, transmisión ni fiabilidad
+  ---
+  duration_ms: 13.5738
+  type: 'test'
+  ...
+# Subtest: IA desactivada no genera peticiones de pago ni escribe resúmenes desde el cliente
+ok 16 - IA desactivada no genera peticiones de pago ni escribe resúmenes desde el cliente
+  ---
+  duration_ms: 10.6552
+  type: 'test'
+  ...
+# Subtest: huellas de servidor y móvil implementan el mismo algoritmo
+ok 17 - huellas de servidor y móvil implementan el mismo algoritmo
+  ---
+  duration_ms: 1.6432
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1317.0718

@@ -1,0 +1,30 @@
+select jsonb_build_object(
+  'checked_at',now(),
+  'counts',(select jsonb_object_agg(name,total) from (values
+    ('vehicles',(select count(*) from public.vehicles)),
+    ('vehicle_models',(select count(*) from public.vehicle_models)),
+    ('profiles',(select count(*) from public.profiles)),
+    ('auth_users',(select count(*) from auth.users)),
+    ('reviews',(select count(*) from public.reviews)),
+    ('review_likes',(select count(*) from public.review_likes)),
+    ('review_reports',(select count(*) from public.review_reports)),
+    ('ai_summaries',(select count(*) from public.ai_summaries)),
+    ('vehicle_packages',(select count(*) from public.vehicle_packages)),
+    ('package_likes',(select count(*) from public.package_likes)),
+    ('image_review_queue',(select count(*) from public.image_review_queue)),
+    ('user_favorites',(select count(*) from public.user_favorites)),
+    ('avatars',(select count(*) from storage.objects where bucket_id='avatars'))
+  ) counts(name,total)),
+  'migrations',(select jsonb_agg(version order by version) from supabase_migrations.schema_migrations),
+  'admin_update_blocked',not has_column_privilege('authenticated','public.profiles','is_admin','update'),
+  'admin_insert_blocked',not has_column_privilege('authenticated','public.profiles','is_admin','insert'),
+  'summary_writes_blocked',not has_table_privilege('authenticated','public.ai_summaries','insert,update,delete'),
+  'catalog_writes_blocked',not has_table_privilege('authenticated','public.vehicles','insert,update,delete'),
+  'review_counter_blocked',not has_column_privilege('authenticated','public.reviews','likes_count','update'),
+  'package_counter_blocked',not has_column_privilege('authenticated','public.vehicle_packages','likes_count','update'),
+  'catalog_readable',has_table_privilege('anon','public.vehicles','select'),
+  'review_model_bindings_valid',not exists(select 1 from public.reviews r join public.vehicles v on v.id=r.vehicle_id where r.model_id is distinct from v.model_id),
+  'test_vehicles_left',(select count(*) from public.vehicles where brand like 'ZZTEST-%'),
+  'test_models_left',(select count(*) from public.vehicle_models where brand like 'ZZTEST-%'),
+  'avatar_bucket',(select jsonb_build_object('public',public,'file_size_limit',file_size_limit,'allowed_mime_types',allowed_mime_types) from storage.buckets where id='avatars')
+) as verification;

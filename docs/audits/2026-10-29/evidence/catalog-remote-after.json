@@ -1,0 +1,84 @@
+{
+  "checkedAt": "2026-10-30T02:21:53.192Z",
+  "environment": "remote",
+  "vehicles": 82034,
+  "results": [
+    {
+      "filters": {},
+      "durationMs": 3052,
+      "totalModels": 3987,
+      "returnedModels": 12,
+      "error": null
+    },
+    {
+      "filters": {
+        "search": "Yaris"
+      },
+      "durationMs": 344,
+      "totalModels": 3,
+      "returnedModels": 3,
+      "error": null
+    },
+    {
+      "filters": {
+        "brands": [
+          "TOYOTA"
+        ]
+      },
+      "durationMs": 364,
+      "totalModels": 45,
+      "returnedModels": 12,
+      "error": null
+    },
+    {
+      "filters": {
+        "year": 2025
+      },
+      "durationMs": 316,
+      "totalModels": 1007,
+      "returnedModels": 12,
+      "error": null
+    },
+    {
+      "filters": {
+        "vehicleTypes": [
+          "SUV"
+        ],
+        "fuelTypes": [
+          "Gasolina"
+        ]
+      },
+      "durationMs": 733,
+      "totalModels": 681,
+      "returnedModels": 12,
+      "error": null
+    },
+    {
+      "filters": {
+        "transmissions": [
+          "Automática"
+        ],
+        "drivetrains": [
+          "AWD"
+        ],
+        "minCc": 1500
+      },
+      "durationMs": 560,
+      "totalModels": 448,
+      "returnedModels": 12,
+      "error": null
+    },
+    {
+      "filters": {
+        "brands": [
+          "PORSCHE"
+        ],
+        "model": "911 GT3"
+      },
+      "durationMs": 338,
+      "totalModels": 0,
+      "returnedModels": 0,
+      "error": null
+    }
+  ]
+}

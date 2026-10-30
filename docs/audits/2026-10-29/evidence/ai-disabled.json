@@ -1,0 +1,8 @@
+{
+  "checkedAt": "2026-10-30T00:45:59.775Z",
+  "status": 503,
+  "body": {
+    "error": "La generación de IA está desactivada."
+  },
+  "generationPerformed": false
+}

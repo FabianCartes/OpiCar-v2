@@ -1,0 +1,175 @@
+{
+  "checkedAt": "2026-10-30T00:52:35.667Z",
+  "writesPerformed": false,
+  "tables": {
+    "vehicles": {
+      "status": 206,
+      "count": "82034"
+    },
+    "vehicle_models": {
+      "status": 404,
+      "count": null
+    },
+    "profiles": {
+      "status": 206,
+      "count": "2"
+    },
+    "reviews": {
+      "status": 206,
+      "count": "5"
+    },
+    "review_likes": {
+      "status": 206,
+      "count": "1"
+    },
+    "review_reports": {
+      "status": 206,
+      "count": "1"
+    },
+    "ai_summaries": {
+      "status": 206,
+      "count": "231"
+    },
+    "user_favorites": {
+      "status": 404,
+      "count": null
+    },
+    "vehicle_packages": {
+      "status": 200,
+      "count": "0"
+    },
+    "package_likes": {
+      "status": 200,
+      "count": "0"
+    },
+    "image_review_queue": {
+      "status": 206,
+      "count": "481"
+    }
+  },
+  "schema": {
+    "status": 200,
+    "paths": [
+      "/",
+      "/vehicles",
+      "/vehicle_packages",
+      "/reviews",
+      "/review_likes",
+      "/profiles",
+      "/image_review_queue",
+      "/review_reports",
+      "/package_likes",
+      "/ai_summaries"
+    ],
+    "columns": {
+      "vehicles": [
+        "id",
+        "sii_code",
+        "year",
+        "vehicle_type",
+        "brand",
+        "model",
+        "version",
+        "doors",
+        "engine_cc",
+        "horsepower",
+        "fuel_type",
+        "transmission",
+        "gears",
+        "drivetrain",
+        "country_origin",
+        "equipment_codes",
+        "equipment",
+        "fiscal_valuation",
+        "circulation_permit",
+        "ev_benefit_law_21505",
+        "valuation_year",
+        "created_at",
+        "updated_at",
+        "image_url",
+        "image_credit"
+      ],
+      "vehicle_packages": [
+        "id",
+        "user_id",
+        "title",
+        "description",
+        "items",
+        "likes_count",
+        "is_public",
+        "created_at"
+      ],
+      "reviews": [
+        "id",
+        "vehicle_id",
+        "user_id",
+        "rating",
+        "body",
+        "created_at",
+        "updated_at",
+        "likes_count"
+      ],
+      "review_likes": [
+        "id",
+        "review_id",
+        "user_id",
+        "created_at"
+      ],
+      "profiles": [
+        "id",
+        "display_name",
+        "avatar_url",
+        "bio",
+        "created_at",
+        "updated_at",
+        "is_admin"
+      ],
+      "image_review_queue": [
+        "id",
+        "brand",
+        "model",
+        "candidates",
+        "status",
+        "approved_url",
+        "approved_credit",
+        "approved_license",
+        "created_at",
+        "reviewed_at"
+      ],
+      "review_reports": [
+        "id",
+        "review_id",
+        "user_id",
+        "reason",
+        "details",
+        "status",
+        "created_at",
+        "updated_at"
+      ],
+      "package_likes": [
+        "package_id",
+        "user_id",
+        "created_at"
+      ],
+      "ai_summaries": [
+        "id",
+        "vehicle_id",
+        "pros",
+        "cons",
+        "verdict",
+        "based_on_review_count",
+        "updated_at"
+      ]
+    }
+  },
+  "buckets": [
+    {
+      "id": "avatars",
+      "public": true
+    },
+    {
+      "id": "vehicle-images",
+      "public": true
+    }
+  ]
+}

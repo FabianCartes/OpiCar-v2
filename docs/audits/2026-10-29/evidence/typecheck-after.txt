@@ -1,0 +1,8 @@
+
+> opicar-v2@1.0.0 typecheck
+> npm run typecheck --workspace mobile
+
+
+> mobile@1.0.0 typecheck
+> tsc --noEmit
+

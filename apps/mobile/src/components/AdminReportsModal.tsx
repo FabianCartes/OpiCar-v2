@@ -1,3 +1,4 @@
+import { appAlert as Alert } from '../components/AlertProvider';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -5,7 +6,6 @@ import {
   Modal,
   TouchableOpacity,
   ActivityIndicator,
-  Alert,
   ScrollView,
   RefreshControl,
 } from 'react-native';
@@ -27,15 +27,14 @@ export const AdminReportsModal: React.FC<AdminReportsModalProps> = ({ visible, o
 
   const fetchReports = useCallback(async () => {
     setLoading(true);
-    const data = await reviewService.getPendingReports();
-    setReports(data);
-    setLoading(false);
+    try { setReports(await reviewService.getPendingReports()); }
+    catch { Alert.alert('No se pudieron cargar los reportes','Revisa la conexión e inténtalo nuevamente.'); }
+    finally { setLoading(false); }
   }, []);
 
   const handleRefresh = async () => {
     setRefreshing(true);
-    const data = await reviewService.getPendingReports();
-    setReports(data);
+    await fetchReports();
     setRefreshing(false);
   };
 
@@ -99,7 +98,7 @@ export const AdminReportsModal: React.FC<AdminReportsModalProps> = ({ visible, o
           {/* Header */}
           <View className="flex-row justify-between items-center pb-4 border-b border-[#333333] mb-4">
             <View className="flex-row items-center space-x-2">
-              <Ionicons name="shield-checkmark" size={20} color="#C1121F" />
+              <Ionicons name="shield-checkmark" size={20} color="#E6192E" />
               <View>
                 <Text className="text-base font-bold font-sans text-[#F9F9F9]">
                   Panel de Moderación
@@ -110,14 +109,18 @@ export const AdminReportsModal: React.FC<AdminReportsModalProps> = ({ visible, o
               </View>
             </View>
 
-            <TouchableOpacity onPress={onClose} className="bg-[#333333] p-1.5 rounded-full">
-              <Ionicons name="close" size={18} color="#A7A7A7" />
+            <TouchableOpacity accessibilityRole="button"
+              accessibilityLabel="Cerrar" onPress={onClose}
+              className="w-8 h-8 rounded-full bg-[#333333] items-center justify-center"
+            >
+              <Ionicons name="close" size={18} color="#F9F9F9" />
             </TouchableOpacity>
           </View>
 
+          {/* Contenido principal */}
           {loading ? (
-            <View className="flex-1 justify-center items-center py-10">
-              <ActivityIndicator size="large" color="#C1121F" />
+            <View className="flex-1 justify-center items-center py-12">
+              <ActivityIndicator size="large" color="#E6192E" />
               <Text className="text-xs font-mono text-[#A7A7A7] mt-3">
                 Cargando reportes pendientes...
               </Text>
@@ -136,7 +139,7 @@ export const AdminReportsModal: React.FC<AdminReportsModalProps> = ({ visible, o
             <ScrollView
               showsVerticalScrollIndicator={false}
               refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#C1121F" />
+                <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor="#E6192E" />
               }
               className="space-y-4"
             >
@@ -217,7 +220,7 @@ export const AdminReportsModal: React.FC<AdminReportsModalProps> = ({ visible, o
                       <ActivityIndicator size="small" color="#C1121F" className="py-2" />
                     ) : (
                       <View className="flex-row space-x-2">
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           onPress={() => handleDismiss(rep.id)}
                           className="flex-1 bg-[#333333] border border-[#646464] py-2.5 rounded-xl items-center flex-row justify-center space-x-1"
                         >
@@ -227,7 +230,7 @@ export const AdminReportsModal: React.FC<AdminReportsModalProps> = ({ visible, o
                           </Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           onPress={() => handleDeleteReview(rep)}
                           className="flex-1 bg-[#C1121F] py-2.5 rounded-xl items-center flex-row justify-center space-x-1"
                         >

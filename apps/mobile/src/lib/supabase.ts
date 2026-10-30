@@ -2,8 +2,9 @@ import { createClient } from '@supabase/supabase-js';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://cvrlikwsihsvleqfddrd.supabase.co';
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+if (!supabaseUrl || !supabaseAnonKey) throw new Error('Configura Supabase: ejecuta npm run db:start y npm run db:configure desde la raíz.');
 
 // Adaptador de almacenamiento seguro que funciona en Web, Expo Go y Native
 const SafeStorageAdapter = {

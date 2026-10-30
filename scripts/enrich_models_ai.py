@@ -9,18 +9,18 @@ if sys.platform == 'win32':
     sys.stdout.reconfigure(encoding='utf-8')
 
 load_dotenv()
-load_dotenv('apps/mobile/.env')
+
 
 supabase_url = os.environ.get("SUPABASE_URL")
 supabase_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-gemini_key = os.environ.get("EXPO_PUBLIC_GEMINI_API_KEY")
+gemini_key = os.environ.get("GEMINI_API_KEY")
 
 if not supabase_url or not supabase_key:
     print("Error: Faltan credenciales de Supabase en .env")
     exit(1)
 
 if not gemini_key:
-    print("Error: Falta EXPO_PUBLIC_GEMINI_API_KEY en apps/mobile/.env")
+    print("Error: Falta GEMINI_API_KEY en .env (sólo servidor)")
     exit(1)
 
 supabase = create_client(supabase_url, supabase_key)

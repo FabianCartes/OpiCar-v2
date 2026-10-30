@@ -1,0 +1,8 @@
+{"label":"public_api_schema","error":"ENOTFOUND"}
+{"label":"vehicles_count","error":"ENOTFOUND"}
+{"label":"vehicle_image_columns","error":"ENOTFOUND"}
+{"label":"favorites_table","error":"ENOTFOUND"}
+{"label":"packages_table","error":"ENOTFOUND"}
+{"label":"package_likes_table","error":"ENOTFOUND"}
+{"label":"review_count","error":"ENOTFOUND"}
+{"label":"avatars_bucket","error":"ENOTFOUND"}

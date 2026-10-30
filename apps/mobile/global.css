@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  Text, input, textarea {
+    font-family: 'Poppins_400Regular';
+  }
+}
+
 /* OpiCar Official Branding Gradients */
 .bg-gradient-filo {
   background: linear-gradient(115deg, #000000 0%, #333333 35%, #C1121F 70%, #E85002 100%);

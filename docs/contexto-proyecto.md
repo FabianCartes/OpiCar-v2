@@ -1,5 +1,7 @@
 # OpiCar: El Ecosistema Definitivo para el Mundo Automotriz
 
+> Actualización 29-10-2026: este documento conserva la visión y planificación histórica. Para instalación, funcionalidades verificadas y pendientes vigentes, consultar `README.md` y `docs/audits/2026-10-29/VERIFICACION.md`. Las menciones de PowerSync, mapas, convoys y funciones sociales son objetivos futuros, no funciones implementadas.
+
 ## 1. Visión y Descripción del Proyecto
 
 OpiCar nace con la ambición de convertirse en la plataforma integral de referencia para los entusiastas del motor, compradores de vehículos y conductores diarios. Más que un simple catálogo de automóviles, OpiCar es un ecosistema interactivo que fusiona la utilidad de las reseñas colaborativas, la practicidad de un directorio de servicios geolocalizados y la emoción de una red social gamificada.

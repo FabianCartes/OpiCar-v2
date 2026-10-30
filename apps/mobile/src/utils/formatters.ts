@@ -44,7 +44,7 @@ export function toTitleCase(str: string): string {
 export function formatModelName(brand: string, model: string, version?: string | null): string {
   if (!model) return toTitleCase(brand);
 
-  // 1. Revisar si existe un nombre comercial en nuestro mapeo oficial (ej: Subaru J10 -> Justy J10)
+  // 1. Revisar si existe un nombre comercial en nuestro mapeo oficial
   const mapped = getMappedModelName(brand, model);
   if (mapped) {
     return mapped;
@@ -55,18 +55,31 @@ export function formatModelName(brand: string, model: string, version?: string |
 
   // 3. Limpiar versión
   const cleanVersion = version && version.trim().toUpperCase() !== 'SIN VERSION'
-    ? version.trim()
+    ? version.replace(/_/g, ' ').trim()
     : '';
 
-  // 4. Caso: Si el modelo es solo un número o cilindraje (ej: "150", "125CC", "250")
-  if (/^[\d.]+\s*(CC|KG)?$/i.test(cleanModel)) {
-    if (cleanVersion && cleanVersion.length > 2) {
-      return toTitleCase(cleanVersion);
+  // 4. Caso: Si el modelo es solo número, cilindraje o código recortado (ej: "1.6", "2.0", "1600", "1.6 HB", "2.0 GL", "1600 CC")
+  const isOnlyDisplacementOrCode =
+    /^[\d.]+\s*(CC|KG|L|HB|SD|AT|MT|GL|GX|GLS|EX|LX)?$/i.test(cleanModel) ||
+    /^\d+(\.\d+)?$/i.test(cleanModel);
+
+  if (isOnlyDisplacementOrCode && cleanVersion) {
+    // Extraer palabras significativas de la versión que representan el verdadero nombre comercial (ej: "ACCENT 1.6 GL AT" -> "Accent")
+    const ignoreWords = new Set(['SIN', 'VERSION', 'GL', 'GX', 'GLS', 'EX', 'LX', 'AT', 'MT', '4X4', '4X2', '2WD', '4WD', 'AWD', 'STD', 'FULL', 'LIMITED', 'DELUXE']);
+    const parts = cleanVersion.split(/\s+/).filter(w => {
+      const up = w.toUpperCase();
+      if (ignoreWords.has(up)) return false;
+      if (/^[\d.]+(CC|L|KG)?$/i.test(up)) return false;
+      return true;
+    });
+
+    if (parts.length > 0) {
+      return toTitleCase(parts.slice(0, 2).join(' '));
     }
-    return toTitleCase(cleanModel.toUpperCase().includes('CC') ? cleanModel : `${cleanModel} cc`);
   }
 
-  // 5. Caso normal: Title Case limpio
+  // 5. Limpieza general
+  cleanModel = cleanModel.replace(/\s+/g, ' ');
   return toTitleCase(cleanModel);
 }
 

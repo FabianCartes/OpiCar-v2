@@ -1,3 +1,4 @@
+import { appAlert as Alert } from '../components/AlertProvider';
 import React, { useState, useEffect } from 'react';
 import {
   View,
@@ -6,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Alert,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -93,8 +93,8 @@ export const ReportFormModal: React.FC<ReportFormModalProps> = ({
               </View>
             </View>
 
-            <TouchableOpacity
-              onPress={onClose}
+            <TouchableOpacity accessibilityRole="button"
+              accessibilityLabel="Cerrar" onPress={onClose}
               disabled={submitting}
               className="bg-[#333333] p-1.5 rounded-full"
             >
@@ -112,7 +112,7 @@ export const ReportFormModal: React.FC<ReportFormModalProps> = ({
               {REPORT_REASONS.map((reason) => {
                 const isSelected = selectedReason === reason;
                 return (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={reason}
                     onPress={() => setSelectedReason(reason)}
                     className={`flex-row items-center justify-between p-3.5 rounded-xl border mb-2 ${
@@ -157,7 +157,7 @@ export const ReportFormModal: React.FC<ReportFormModalProps> = ({
           </ScrollView>
 
           {/* Botón Enviar */}
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             onPress={handleSubmit}
             disabled={submitting}
             className="bg-[#C1121F] active:bg-[#9E0D1B] p-3.5 rounded-xl flex-row justify-center items-center space-x-2"

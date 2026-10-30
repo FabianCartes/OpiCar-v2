@@ -1,5 +1,7 @@
 # OpiCar — Fase 1: MVP de lanzamiento
 
+> Actualización 29-10-2026: este documento conserva la visión y planificación histórica. Para instalación, funcionalidades verificadas y pendientes vigentes, consultar `README.md` y `docs/audits/2026-10-29/VERIFICACION.md`. Las menciones de PowerSync, mapas, convoys y funciones sociales son objetivos futuros, no funciones implementadas.
+
 > **Nota para cualquier agente de código que lea este documento:** las tareas están etiquetadas para saber quién las ejecuta.
 > - `[AGENTE]` → puedes ejecutarla de forma autónoma, sin pedirle nada al usuario.
 > - `[BLOQUEADO: requiere X]` → es tuya, pero no puedes avanzar hasta que exista la variable de entorno o credencial `X`. Si no existe, detente ahí y avísale al usuario exactamente qué falta — no la simules ni la omitas en silencio.

@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-10-30T02:20:48.718Z",
+  "originalRowsAndValuesPreserved": true,
+  "fixtureCleanupVerified": true,
+  "counts": {
+    "ai_summaries": 231,
+    "auth_users": 3,
+    "avatars": 1,
+    "image_review_queue": 481,
+    "package_likes": 0,
+    "profiles": 2,
+    "review_likes": 1,
+    "review_reports": 1,
+    "reviews": 5,
+    "user_favorites": 0,
+    "vehicle_models": 3987,
+    "vehicle_packages": 0,
+    "vehicles": 82034
+  },
+  "checkedOriginalTables": [
+    "ai_summaries",
+    "image_review_queue",
+    "profiles",
+    "review_likes",
+    "review_reports",
+    "reviews",
+    "vehicle_packages",
+    "vehicles"
+  ],
+  "migrationCount": 10
+}

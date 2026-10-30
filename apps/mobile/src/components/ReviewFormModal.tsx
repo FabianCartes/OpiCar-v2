@@ -6,10 +6,10 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Alert,
   ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { OpiCarAlertModal, OpiCarAlertConfig } from './OpiCarAlertModal';
 
 interface ReviewFormModalProps {
   visible: boolean;
@@ -44,6 +44,13 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [deleting, setDeleting] = useState<boolean>(false);
 
+  // Estado para alertas personalizadas OpiCar
+  const [alertConfig, setAlertConfig] = useState<OpiCarAlertConfig>({
+    visible: false,
+    title: '',
+    message: '',
+  });
+
   // Solo inicializar el estado del formulario cuando el modal se abre
   useEffect(() => {
     if (visible) {
@@ -55,7 +62,13 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
 
   const handleSubmit = async () => {
     if (!comment.trim()) {
-      Alert.alert('Escribe una opinión', 'Ingresa al menos unas palabras sobre tu experiencia con el vehículo.');
+      setAlertConfig({
+        visible: true,
+        type: 'danger',
+        title: 'FALTA OPINIÓN',
+        message: 'Ingresa al menos unas palabras sobre tu experiencia con el vehículo.',
+        onConfirm: () => setAlertConfig((prev) => ({ ...prev, visible: false })),
+      });
       return;
     }
 
@@ -72,25 +85,27 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!onDelete) return;
-    Alert.alert(
-      'Eliminar Reseña',
-      '¿Estás seguro de que deseas eliminar tu opinión sobre este modelo?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Eliminar',
-          style: 'destructive',
-          onPress: async () => {
-            setDeleting(true);
-            await onDelete();
-            setDeleting(false);
-            onClose();
-          },
-        },
-      ]
-    );
+    setAlertConfig({
+      visible: true,
+      type: 'confirm',
+      title: '¿ELIMINAR RESEÑA?',
+      message: '¿Estás seguro de que deseas eliminar tu opinión sobre este modelo?',
+      confirmText: 'ELIMINAR',
+      cancelText: 'CANCELAR',
+      onConfirm: async () => {
+        setAlertConfig((prev) => ({ ...prev, loading: true }));
+        setDeleting(true);
+        try {
+          await onDelete();
+          setAlertConfig(prev=>({...prev,visible:false,loading:false}));
+          onClose();
+        } catch {
+          setAlertConfig({visible:true,type:'info',title:'No se pudo eliminar',message:'El servidor no confirmó el cambio. Inténtalo nuevamente.',onConfirm:()=>setAlertConfig(prev=>({...prev,visible:false}))});
+        } finally { setDeleting(false); }
+      },
+    });
   };
 
   return (
@@ -110,8 +125,8 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                 {isEditing ? 'EDITAR TU RESEÑA' : 'ESCRIBIR RESEÑA'}
               </Text>
             </View>
-            <TouchableOpacity
-              onPress={onClose}
+            <TouchableOpacity accessibilityRole="button"
+              accessibilityLabel="Cerrar" onPress={onClose}
               className="w-8 h-8 rounded-full bg-[#333333] items-center justify-center"
             >
               <Ionicons name="close" size={16} color="#A7A7A7" />
@@ -125,9 +140,9 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
             </Text>
             <View className="flex-row justify-center space-x-3 mb-5 py-2 bg-[#000000]/60 rounded-xl border border-[#333333]">
               {[1, 2, 3, 4, 5].map((star) => (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   key={star}
-                  onPress={() => setRating(star)}
+                  accessibilityLabel={`${star} ${star === 1 ? 'estrella' : 'estrellas'}`} accessibilityState={{selected: rating === star}} onPress={() => setRating(star)}
                   className="p-2"
                 >
                   <Ionicons
@@ -146,7 +161,7 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mb-5 flex-row space-x-2">
               {/* Opción General */}
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 onPress={() => setChosenYear(null)}
                 className={`px-3 py-2 rounded-xl border mr-2 flex-row items-center space-x-1.5 ${
                   chosenYear === null
@@ -164,7 +179,7 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
               {availableYears.map((yr) => {
                 const isSelected = chosenYear === yr;
                 return (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={yr}
                     onPress={() => setChosenYear(yr)}
                     className={`px-3 py-2 rounded-xl border mr-2 flex-row items-center space-x-1.5 ${
@@ -199,7 +214,7 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
             {/* Botones de Acción */}
             <View className="flex-row space-x-3 mb-2">
               {isEditing && onDelete ? (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityLabel="Eliminar reseña" accessibilityRole="button"
                   disabled={deleting || loading}
                   onPress={handleDelete}
                   className="bg-[#C1121F]/20 border border-[#C1121F] px-4 py-3 rounded-xl items-center justify-center mr-2 flex-row items-center space-x-1"
@@ -212,8 +227,8 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                 </TouchableOpacity>
               ) : null}
 
-              <TouchableOpacity
-                onPress={onClose}
+              <TouchableOpacity accessibilityRole="button"
+                accessibilityLabel="Cerrar" onPress={onClose}
                 className="flex-1 bg-[#333333] py-3 rounded-xl items-center"
               >
                 <Text className="text-xs font-mono text-[#A7A7A7] uppercase font-bold">
@@ -221,7 +236,7 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 disabled={loading || deleting}
                 onPress={handleSubmit}
                 className="flex-1 bg-[#C1121F] active:bg-[#C1121F] py-3 rounded-xl items-center flex-row justify-center space-x-2"
@@ -238,6 +253,12 @@ export const ReviewFormModal: React.FC<ReviewFormModalProps> = ({
           </ScrollView>
         </View>
       </View>
+
+      {/* Ventana Emergente Personalizada OpiCar */}
+      <OpiCarAlertModal
+        {...alertConfig}
+        onClose={() => setAlertConfig((prev) => ({ ...prev, visible: false }))}
+      />
     </Modal>
   );
 };

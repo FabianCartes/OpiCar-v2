@@ -1,0 +1,15 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const root='docs/audits/2026-10-29/evidence/';
+const read=name=>JSON.parse(readFileSync(root+name,'utf8'));
+const before=read('remote-data-before.json').rows[0].snapshot;
+const after=read('remote-data-after.json').rows[0].snapshot;
+assert.deepEqual(after,before,'Cambiaron datos originales durante la actualización o las pruebas.');
+const verification=read('remote-upgrade-verification.json').rows[0].verification;
+for(const field of ['admin_update_blocked','admin_insert_blocked','summary_writes_blocked','catalog_writes_blocked','review_counter_blocked','package_counter_blocked','catalog_readable','review_model_bindings_valid']) assert.equal(verification[field],true,field);
+assert.equal(verification.test_vehicles_left,0);assert.equal(verification.test_models_left,0);
+assert.equal(verification.counts.profiles,2);assert.equal(verification.counts.auth_users,3);assert.equal(verification.counts.avatars,1);
+assert.equal(verification.migrations.length,10);
+const result={checkedAt:new Date().toISOString(),originalRowsAndValuesPreserved:true,fixtureCleanupVerified:true,counts:verification.counts,checkedOriginalTables:Object.keys(before),migrationCount:verification.migrations.length};
+writeFileSync(root+'remote-preservation.json',JSON.stringify(result,null,2)+'\n');
+console.log(result);
